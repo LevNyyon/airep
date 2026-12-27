@@ -67,11 +67,24 @@ details.how{margin:8px 0;font-size:14px}details.how summary{cursor:pointer;font-
 .did.no{color:var(--mute);border-color:var(--line);background:var(--card)}
 .say{display:flex;gap:8px;margin-top:8px}.say input{flex:1;min-width:0}
 .tries{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 0}.tries button{font-size:12px;padding:5px 10px}
+.callbar{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:0 0 10px}
+.callbtn{display:inline-flex;align-items:center;gap:10px;font-size:16px;font-weight:600;padding:13px 24px;border-radius:999px}.callbtn i{width:10px;height:10px;border-radius:50%;background:var(--green);display:block}
+.callbtn.on{background:var(--card);color:var(--red);border-color:var(--red)}.callbtn.on i{background:var(--red);animation:pulse 1.2s ease-in-out infinite}@keyframes pulse{50%{opacity:.3}}
+.voice{display:flex;align-items:center;gap:8px;margin:0;font-size:13px;font-weight:500}.voice select{width:auto;padding:8px 10px;font-size:14px;text-transform:capitalize}
+.meters{display:flex;gap:18px;align-items:center;font:500 10px 'JetBrains Mono',ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em;color:var(--mute);min-height:16px}
+.meter{display:inline-block;width:80px;height:6px;border-radius:3px;background:var(--line);overflow:hidden;vertical-align:middle;margin-left:6px}.meter b{display:block;height:100%;width:0;background:var(--green);transition:width .08s linear}
+.kv{display:grid;grid-template-columns:minmax(90px,auto) 1fr;gap:6px 16px;font-size:14px;margin:10px 0 0}.kv dt{color:var(--mute)}.kv dd{margin:0;white-space:pre-wrap;word-break:break-word;min-width:0}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}pre.code,details.fx pre{margin:6px 0 0;font:400 12px/1.5 'JetBrains Mono',ui-monospace,monospace;white-space:pre-wrap;word-break:break-word;background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+.trywrap{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:12px;align-items:start}main.narrow .trywrap{display:block}
+.trail{position:sticky;top:72px;max-height:calc(100vh - 96px);overflow-y:auto;padding:16px}main.narrow .trail{position:static;max-height:none}
+details.fx{border-top:1px solid var(--line);padding:9px 0}details.fx:first-child{border-top:0}details.fx>summary{cursor:pointer;list-style:none;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px}details.fx>summary::-webkit-details-marker{display:none}
+.fxt{font-weight:500;flex:1;min-width:130px}.fxw{font:400 11px 'JetBrains Mono',ui-monospace,monospace;color:var(--mute)}details.fx .in{padding:8px 0 2px}details.fx .kv{font-size:13px;margin:4px 0 10px;grid-template-columns:minmax(64px,auto) 1fr}
+@media (max-width:860px){.trywrap{display:block}.trail{position:static;max-height:none}.two{grid-template-columns:1fr}}
 @media (max-width:560px){h1{font-size:23px}.msg{max-width:92%}}`;
 
 // user: { email, operator } or null. biz: the business whose pages these are (adds its nav). on: which nav item is lit.
 export function shell({ title, user, biz, on = '', body, script = '', narrow = false }) {
-  const nav = biz ? [['', 'Overview'], ['/knowledge', 'Knowledge'], ['/try', 'Try it'], ['/setup', 'Setup']].map(([p, l]) => `<a href="/b/${biz.id}${p}"${on === l ? ' class="on"' : ''}>${l}</a>`).join('') : '';
+  const nav = biz ? [['', 'Overview'], ['/knowledge', 'Knowledge'], ['/actions', 'Actions'], ['/try', 'Try it'], ['/setup', 'Setup']].map(([p, l]) => `<a href="/b/${biz.id}${p}"${on === l ? ' class="on"' : ''}>${l}</a>`).join('') : '';
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} · AI Rep</title>
 <link rel="icon" href="${ICON}">${FONTS}<style>${CSS}</style></head><body>
 <header class="top"><div class="in"><a class="brand" href="/app"><span class="wm">AI Rep</span></a><nav class="nav">${nav}</nav>

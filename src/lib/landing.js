@@ -69,7 +69,7 @@ footer.site{border-top:1px solid var(--line);padding:24px 0 40px}footer.site .wr
 
 // The four calls of the hero window. Each line: [who, words] with who = rep | caller | did (a thing the rep did) | mail (what
 // lands in the owner's inbox: [subject, body, attachment]). Every line is something the product does today.
-const HELLO = 'Thanks for calling Riverside Family Practice. This is Riley, the AI assistant. How can I help?';
+const HELLO = 'Thanks for calling Riverside Family Practice. This is Riley. How can I help?';
 const SCENES = [
   { name: 'Books a visit', where: 'Saturday, 9:14 AM · office closed', lines: [
     ['rep', HELLO], ['caller', 'When can I get in with Dr. Reyes? Mornings are best.'], ['did', 'calendar · 3 free on Monday'],
@@ -124,11 +124,11 @@ function heroClient(SCENES) {
 }
 
 const FAQ = [
-  ['What does a caller hear?', '"Thanks for calling your business. This is Riley, the AI assistant. How can I help?" You choose the name and the greeting. The standard greeting says it is an AI assistant, and it says so whenever a caller asks.'],
+  ['What does a caller hear?', '"Thanks for calling your business. This is Riley. How can I help?" You choose the name, the voice and the greeting, and whether it says up front that it is an AI assistant. A caller who asks whether they are talking to a person is always told it is an AI assistant.'],
   ['What if it does not know the answer?', 'It says so and offers to take a message. It answers only from your facts, your hours and your address. It does not guess a price, a policy or an opening hour. The call is kept word for word, so you see which fact to add.'],
   ['What does it cost to run?', 'The software is free, MIT licensed. Cloudflare asks 5 dollars a month for the Workers Paid plan, which sends the emails. OpenAI bills your own key for what your calls use, and you see that in your own OpenAI account.'],
   ['Do I have to be a developer?', 'You need a terminal for one command. It asks for your address and your OpenAI key, and the rest is five steps in the browser. Or open the folder in Claude Code, Codex or Cursor and say "set me up": the notes for agents tell it how.'],
-  ['Is a phone number included?', 'No. Typing and talking to your rep in the browser need nothing else. A real number comes from a phone carrier and reaches the rep through your OpenAI project; the README has the steps. That path is the newest part, so expect to debug your first call.'],
+  ['Is a phone number included?', 'No. Typing and talking to your rep in the browser need nothing else. For real calls there are two ways. A spare Android phone with a SIM card, plugged into a computer that stays on, becomes the line: the guide at /phone walks you through it. So far it has answered one real call, on the one phone we tried. Or a number from a phone carrier reaches the rep through your OpenAI project; the README has the steps, and that path has not answered a live call yet, so expect to debug your first one.'],
   ['Which calendars work?', 'Any calendar with a private iCal link: Google Calendar, Outlook and Apple iCloud all have one. Your rep reads when you are busy, and each booking arrives as a calendar invite in your email. With no calendar it books into your opening hours, or takes requests that you confirm.'],
   ['Can I run it for my clients?', 'Yes. One install holds many businesses. You add a business, set it up, and write its owner\'s email: the owner signs in with a link and sees only their own calls. Nobody else gets in.'],
   ['Who is behind it?', 'Nyyon, a forward deployed AI consultancy. We build AI tools for businesses and run this one ourselves.'],

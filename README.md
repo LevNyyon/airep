@@ -43,12 +43,12 @@ as you paste it, tried against OpenAI on the spot). It installs everything and o
 
 1. **Website**: paste the address. You see the facts it wrote.
 2. **Your business**: name, office phone, time zone, hours. Mostly a check of what the website said.
-3. **Calendar**: paste your calendar's private iCal address. The page shows where to find it and the free times it sees. Or let it book
-   into your opening hours, or take requests that you confirm.
+3. **Calendar**: Google Calendar connects from the calendar's own address: you tick one box in its settings, and the page shows which.
+   Outlook and iCloud connect by their private iCal address. Or let it book into your opening hours, or take requests that you confirm.
 4. **Email**: where messages, bookings and call summaries go. A test email goes out.
 5. **Meet your rep**: type or talk to it. Change its name, its greeting and its "always or never" rules.
-
-![The setup](docs/img/setup.jpg)
+6. **A phone line**, when you are happy with it: a spare Android phone with a SIM card becomes the line. Open `/phone` on your address
+   and follow the guide: it shows every tap on the phone, and gives you a prompt for your AI agent for the part on the computer.
 
 No git? [Download it](https://github.com/LevNyyon/airep/archive/refs/heads/main.zip), unzip, and run `npm run setup` in that folder.
 
@@ -66,10 +66,48 @@ nothing is saved and nothing is emailed. It runs the same agent the voice uses, 
 `src/lib/agent.js`, and before you put a phone number on it. `-- --show` prints every conversation. The two demo businesses stay in your
 install: open their Try page and talk to them.
 
+## Actions, and your own systems
+
+Beside every call you make on the Talk page there is a panel that shows what your rep did, as it happens: each action it took, each row
+it wrote, each email, each request to a system of yours, with the data that went out and what came back. In practice nothing leaves, and
+the panel shows what would have.
+
+The **Actions** page lists what it can do on a call and what happens by itself afterwards (workflows: "when a call is over, email it to
+this address", "when this happens, run that action").
+
+**Connect your CRM, or anything else.** You do not write the connection: your own AI assistant does, the one that already has access to
+your system (Claude, ChatGPT or another, connected to Notion, HubSpot, a sheet, your own database). The Actions page gives you a prompt.
+You say in one sentence what should happen, copy the prompt to your assistant, and it looks at your system and answers with the exact
+request AI Rep has to send. You paste the answer back, paste the system's key into the action (kept encrypted, never shown again), and send
+a test. From then on the action runs from a workflow, or your rep uses it during a call. It works with anything that takes an HTTPS request
+with a key, and with a webhook (Zapier, Make, n8n) for everything else.
+
 ## Connect a phone number
 
-Typing and talking in the browser work as soon as it is installed. A real phone number is the last step, and it is the newest part:
-**the phone path is built the way OpenAI's SIP calls work, and had not yet answered a call on a live line when this was written.** Expect to
+Typing and talking in the browser work as soon as it is installed. A real phone number is the last step. There are two ways.
+
+### A spare Android phone as the line
+
+A stock Android phone with a SIM card, plugged by USB into a computer that stays on, becomes the phone line: your rep answers every call
+to that phone. No root, no app on the phone, no carrier account. The guide walks through every setting with a picture of the phone:
+open `https://<your address>/phone`, or the file `phone/guide.html`.
+
+```
+cd phone
+npm install
+npm run connect      # checks the phone and says what is missing
+node bridge.mjs      # practice: the rep talks, nothing is saved. Add --real when you are happy
+```
+
+**Where this stands:** it has answered one real incoming call, on one phone, a Samsung Galaxy A07 with Android 16, from a Mac, on 2026-12-27. It needs
+Android 13 or newer and a phone maker that lets a program reach call sound; `npm run connect` tells you. The computer has to stay on with
+the line running. Not tried yet: Windows, Linux, other phones, the caller's number reaching the rep, a transfer to a person. A limit today: a business gets
+30 spoken calls a day, browser tests and phone calls counted together; past that the line picks up and hangs up until the next day.
+`phone/helper/PhoneAudio.java` is the small program that runs on the phone through USB debugging; `helper/build.sh` rebuilds it.
+
+### A number from a phone carrier
+
+**This path is built the way OpenAI's SIP calls work, and had not yet answered a call on a live line when this was written.** Expect to
 debug your first call, and tell us what you find.
 
 1. **Give AI Rep its own OpenAI project.** OpenAI routes incoming calls by project and tells one webhook about every call in it.

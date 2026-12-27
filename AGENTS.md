@@ -15,6 +15,15 @@ OpenAI key. No build step, one dependency (wrangler). Keep it small.
    to run `npm run setup -- --openai` in their own terminal, where the key is not shown as they paste it.
 5. The app opens in their browser: paste the website, check the business, connect the calendar and the email, talk to the rep.
 6. Then `npm run test:text`: 21 scripted callers against two demo businesses, in practice mode. Show them what failed, if anything.
+7. A real phone line comes last, when they ask for it: a spare Android phone, see "connect my phone" below and the `/phone` page.
+
+**If the person says "connect my phone"** (the prompts on the `/phone` page say the same)
+1. `cd phone`, then `npm install` the first time, then `npm run connect`. It prints one line per check. A cross tells you what the person
+   has to do on the phone or the cable: say it in plain words, wait, run it again. When it says to look at the phone, they tick
+   "Always allow from this computer" and tap Allow.
+2. `node bridge.mjs` in the background starts the line in practice mode (nothing saved or emailed). With several businesses it lists
+   them: ask which one. Tell the person when it prints "waiting for calls", show them the lines of their test call, and start it again
+   with `--real` only when they say so.
 
 | Page | What |
 |---|---|
@@ -29,8 +38,14 @@ OpenAI key. No build step, one dependency (wrangler). Keep it small.
 - `src/lib/agent.js` is the brain: `buildPrompts` (the instructions, written from the business's row and facts), `TOOLS`, `RUN` (what each
   tool really does), `turn` (one typed exchange), `voiceSession` (the voice model in front, the backend model with the tools behind it).
 - `src/index.js` routes. `src/pages/` the screens (`setup.js`, `app.js`, `try.js`). `src/calls/call-session.js` the phone call handler.
+- `src/lib/connect.js` (the same file in AI Rep and in Envoy): the trail of what a call did (`record`), every email a call causes (`email`),
+  connected actions (`connectPrompt`, `parseSpec`, `runAction`) and workflows (`fire`). `src/pages/actions.js` is its page.
 - `src/gateways/` one outside service each, no reasoning: `openai.js`, `mailer.js`. `src/lib/site.js` reads a website into facts.
 - `src/lib/ics.js`, `slots.js`, `time.js` are pure: calendar feeds, free times, time zones.
+- `phone/` is a spare Android phone as the phone line, over USB, with no SIP: `guide.html` is the page at `/phone` (`src/pages/phone.js`
+  serves it; Envoy serves the same file), `connect.mjs` checks a phone, `bridge.mjs` answers its calls through the browser voice door
+  with the install key, `phone.mjs` is the phone over adb, `helper/` the small program that carries call sound on the phone. It has its
+  own `package.json`. The folder is the same in AI Rep and in Envoy, `bridge.mjs` aside: change both.
 - `wrangler.json` is the template. `deploy.json` is this install, written by `scripts/setup.mjs`, never in git. `.key` holds the install
   key and the OpenAI key, never in git.
 
@@ -42,7 +57,11 @@ OpenAI key. No build step, one dependency (wrangler). Keep it small.
 - **Text suite before voice.** After any change to `agent.js`: `npm run test:text`. A new behavior gets a scenario in `tests/scenarios.json`.
 - Every row carries `business_id`. An owner sees only their business; the operator sees all. There is no sign up.
 - Model time is capped per business per day (`CAP` in `src/index.js`).
-- The phone path is built and was not yet proven on a live line when this was written. Say so if asked.
+- The SIP phone path is built and was not yet proven on a live line when this was written. Say so if asked. The Android phone in
+  `phone/` answered one real incoming call on one phone (a Galaxy A07) on 2026-12-27; nothing else about it is proven.
+- **Everything a call does goes on its trail.** An email goes out through `email()`, a row that is written gets a `record()`, a connected
+  system is reached only through `runAction()`. Practice shows what would go out and sends nothing. A connected system's key is stored
+  encrypted and never reaches the page, the model or the trail.
 - Text shown to people: plain words, no em or en dashes.
 
 **Run it here**: copy `.dev.vars.example` to `.dev.vars` (add your own `OPENAI_API_KEY` there to hear it answer), `npm install`,

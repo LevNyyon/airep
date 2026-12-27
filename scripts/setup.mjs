@@ -139,4 +139,4 @@ for (let i = 0; ; i++) {
 }
 console.log(health.model ? 'ok, and the rep has its OpenAI key' : 'ok. No OpenAI key yet: npm run setup -- --openai');
 if (old) console.log(`\nUpdated: ${url}/app\nTo open it with your key: npm run setup -- --login`);
-else { step('7. Your rep opens: paste your website, check your business, connect your calendar and your email, then talk to it. About ten minutes.'); enter(cfg, keys.KEY); }
+else { step('7. Your rep opens: paste your website, check your business, connect your calendar and your email, then talk to it. About ten minutes.'); console.log(`A real phone line comes last. A spare Android phone can be it: ${url}/phone shows how.`); enter(cfg, keys.KEY); }

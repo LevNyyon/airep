@@ -20,7 +20,7 @@ function words(turns) {
 export function overviewPage({ user, biz, calls, turns, messages, appts, nFacts }) {
   const by = Map.groupBy(turns, (t) => t.call_id);
   const line = biz.line_status === 'live' ? pill(`Phone ${biz.line_number}`, 'good') : biz.line_status === 'requested' ? pill('Phone line requested', 'warm') : pill('No phone line yet');
-  const body = `<div class="row spread"><div><h1>${esc(biz.name || 'Your business')}</h1><div class="row" style="margin-top:8px">${pill(`${nFacts} facts`, nFacts ? 'good' : 'warm')}${pill(biz.booking === 'book' ? (biz.calendar_url ? 'Calendar connected' : 'Books into opening hours') : 'Takes requests', biz.booking === 'book' ? 'good' : '')}${pill(`Reports to ${biz.notify_email || biz.owner_email}`, 'good')}${line}</div></div>
+  const body = `<div class="row spread"><div><h1>${esc(biz.name || 'Your business')}</h1><div class="row" style="margin-top:8px">${pill(`${nFacts} facts`, nFacts ? 'good' : 'warm')}<a href="/b/${biz.id}/setup?step=3" style="text-decoration:none">${pill(biz.booking === 'book' ? (biz.calendar_url ? 'Calendar connected' : 'Books into opening hours') : 'No calendar yet: connect one', biz.booking === 'book' ? 'good' : 'warm')}</a>${pill(`Reports to ${biz.notify_email || biz.owner_email}`, 'good')}${line}</div></div>
 <a class="btn" href="/b/${biz.id}/try">Talk to ${esc(biz.rep_name)}</a></div>
 ${biz.step <= 5 ? `<div class="note warm">Setup is not finished. <a href="/b/${biz.id}/setup?step=${biz.step}">Continue where you stopped</a></div>` : ''}
 <div class="stats"><div class="stat"><span class="micro">Calls, 30 days</span><b>${calls.length}</b></div><div class="stat"><span class="micro">Waiting for you</span><b>${messages.length}</b></div><div class="stat"><span class="micro">Coming appointments</span><b>${appts.length}</b></div></div>
@@ -48,9 +48,9 @@ ${facts.length ? facts.map((f) => `<details class="item"><summary><span><span cl
 }
 
 export function tryPage({ user, biz }) {
-  const body = `<h1>Talk to ${esc(biz.rep_name)}</h1><p class="lead">Type or talk the way a caller would. Bookings and messages are real unless Practice is ticked: they land on your overview and in your email.</p>${tryWidget(biz)}
+  const body = `<h1>Talk to ${esc(biz.rep_name)}</h1><p class="lead">Have a real conversation, out loud, the way a caller would. Pick the voice first. Bookings and messages are real unless Practice is ticked: they land on your overview and in your email.</p>${tryWidget(biz)}
 <p class="small muted">Typing and talking run the same rep with the same rules. If an answer is wrong, the fix is almost always a fact: <a href="/b/${biz.id}/knowledge">open Knowledge</a>.</p>`;
-  return shell({ title: 'Try it', user, biz, on: 'Try it', body, script: tryScript, narrow: true });
+  return shell({ title: 'Try it', user, biz, on: 'Try it', body, script: tryScript });
 }
 
 export function listPage({ user, list }) {

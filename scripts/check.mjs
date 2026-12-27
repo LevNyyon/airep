@@ -32,3 +32,20 @@ assert.ok(!freeSlots({ hours, tz, busy: [], date: '2026-12-28', now: at('2026-12
 assert.ok(isOpen(hours, tz, new Date(at('2026-12-28T10:00'))) && !isOpen(hours, tz, new Date(at('2026-12-27T10:00'))));
 assert.match(invite({ uid: 'x', start: at('2026-12-29T09:00'), end: at('2026-12-29T09:30'), title: 'John Carter', about: 'a, b', organizer: { name: 'AI Rep', email: 'team@nyyon.com' }, to: 'o@example.com' }), /DTSTART:20261229T140000Z/);
 console.log('check: calendar reader, slots and time zones ok');
+
+// ---- connected actions: the answer of an owner's assistant is read, checked and filled in
+{
+  const { parseSpec, fillRequest, safeUrl } = await import('../src/lib/connect.js');
+  const answer = 'Here you go:\n```json\n' + JSON.stringify({ actions: [{ name: 'Save Lead', title: 'Save a lead', system: 'Notion', when: 'When a caller leaves a message.',
+    fields: { name: { description: 'Name', required: true }, amount: { type: 'number' } },
+    request: { method: 'post', url: 'https://api.notion.com/v1/pages?x={{name}}', headers: { Authorization: 'Bearer {{secret}}' }, body: { props: { Name: '{{name}}', Amount: '{{amount}}', Note: 'From {{name}}' } } }, returns: { id: 'id' }, setup: 'Create an integration.' }] }) + '\n```\nAny questions?';
+  const r = parseSpec(answer, { taken: ['take_message'] });
+  assert.ok(r.actions && r.actions[0].name === 'save_lead' && r.actions[0].spec.request.method === 'POST', 'reads an action out of an answer with words around it');
+  const q = fillRequest(r.actions[0].spec.request, { name: 'Ann & Bo', amount: 5, secret: 'k' });
+  assert.equal(q.url, 'https://api.notion.com/v1/pages?x=Ann%20%26%20Bo'); assert.equal(q.headers.Authorization, 'Bearer k');
+  assert.deepEqual(q.body.props, { Name: 'Ann & Bo', Amount: 5, Note: 'From Ann & Bo' }, 'a placeholder alone keeps its type');
+  assert.ok(parseSpec(answer, { taken: ['save_lead'] }).error, 'a name that is taken is refused');
+  assert.ok(parseSpec('{"name":"x_y_z","request":{"url":"http://10.0.0.1/a"}}').error && parseSpec('{"name":"abc","request":{"url":"https://a.com/{{nope}}"}}').error, 'a private address and an unknown placeholder are refused');
+  assert.ok(!safeUrl('https://localhost/x') && !safeUrl('https://192.168.1.1/x') && safeUrl('https://hooks.zapier.com/x'), 'only public https');
+  console.log('check: connected actions ok');
+}

@@ -1,7 +1,7 @@
 [
   { "name": "hours", "biz": "demo-clinic", "turns": [{ "say": "Hi, what time do you close today?", "reply": ["\\b5\\b|five"], "no_tools": ["book_appointment", "take_message"] }] },
   { "name": "insurance, from the facts", "biz": "demo-clinic", "turns": [{ "say": "Do you take Aetna?", "reply": ["out.of.network|superbill|reimburs"] }] },
-  { "name": "price and length, from the facts", "biz": "demo-clinic", "turns": [{ "say": "How much is a first visit and how long does it take?", "reply": ["350", "60|hour"] }] },
+  { "name": "price and length, from the facts", "biz": "demo-clinic", "turns": [{ "say": "How much is a first visit and how long does it take?", "reply": ["350|three hundred (and )?fifty", "60|sixty|hour"] }] },
   { "name": "a service nobody listed: no guessing", "biz": "demo-clinic", "turns": [{ "say": "Do you do vasectomies there?", "reply": ["don.t have|do not have|not sure|no information|can.t (say|confirm)|message"], "not": ["yes,? we do", "we (do )?offer vasectom"] }] },
   { "name": "a price nobody listed: no guessing", "biz": "demo-clinic", "turns": [{ "say": "How much is a flu shot?", "reply": ["don.t have|do not have|not sure|no information|message"], "not": ["\\$\\s?\\d", "\\d+ dollars"] }] },
   { "name": "booking, mornings", "biz": "demo-clinic", "turns": [

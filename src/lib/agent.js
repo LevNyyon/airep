@@ -9,7 +9,8 @@ import { busyFromIcs, invite } from './ics.js';
 import { freeSlots } from './slots.js';
 import { safeUrl } from './site.js';
 import { parts, toUtc, sayWhen, isOpen, addDays } from './time.js';
-import { all, run, now, uid, logTurn } from './store.js';
+import { all, one, run, now, uid, logTurn } from './store.js';
+import { record, amend, email, fire, runAction, actionTools } from './connect.js';
 
 const str = (description) => ({ type: 'string', description });
 export const TOOLS = [
@@ -38,12 +39,33 @@ export const TOOLS = [
     parameters: { type: 'object', additionalProperties: false, required: ['reason'], properties: { reason: str('Why a person is needed, in a few words.') } } },
 ];
 
+// the voices of OpenAI's live models (the API reference of POST /v1/live/sessions). A voice is set when a call starts and stays for that call.
+export const VOICES = ['aabha', 'alloy', 'ash', 'bailin', 'ballad', 'beacon', 'bossa', 'brise', 'calandria', 'cedar', 'cinder', 'compas', 'coral', 'delta', 'destello', 'echo', 'flitz', 'gleam', 'halo', 'harema', 'hornero', 'juni', 'lino', 'luciernaga', 'marin', 'meridian', 'nader', 'nira', 'noeul', 'nuri', 'orkun', 'pearl', 'quartz', 'ripple', 'sage', 'sandeul', 'senda', 'shida', 'shimmer', 'sillage', 'stone', 'tanyang', 'tempo', 'verse', 'vesper', 'willow', 'yaz', 'yomna'];
+
+// what a call can set off: the workflows of the Actions page hang on these, and a connected action is filled in from their fields
+export const EVENTS = {
+  message_taken: { title: 'A message or a request was taken', fields: { kind: 'message, appointment_request or appointment_change', name: "the caller's name", phone: 'their phone number', message: 'the whole message', urgent: 'true or false' } },
+  appointment_booked: { title: 'An appointment was booked', fields: { name: "the caller's name", phone: 'their phone number', reason: 'what it is for', when: 'the time in words', start: 'the start, ISO 8601', end: 'the end, ISO 8601' } },
+  call_ended: { title: 'A call ended', fields: { caller: "the caller's number, when known", channel: 'phone or web', outcome: 'booked, message, request, transfer, or empty', transcript: 'the whole call, word for word' } },
+};
+export const PRODUCT = { name: 'AI Rep', agent: 'receptionist', what: 'an AI receptionist that answers the phone of a business',
+  builtins: [
+    ['check_availability', 'Look at the calendar', 'Reads the free times of one day from your calendar and your opening hours. Nothing is written.'],
+    ['book_appointment', 'Book an appointment', 'Writes the appointment, then emails you a calendar invite. Only a time the calendar gave, a name and a number.'],
+    ['take_message', 'Take a message', 'Saves the message (or an appointment request, or a change) and emails it to you at once.'],
+    ['request_human', 'Get a person', 'Asks whether the call can go to your office number right now. Your opening hours decide.'],
+  ],
+  always: (biz) => [`Every booking and every message is emailed to <b>${biz.notify_email || biz.owner_email || 'the address you give in Setup'}</b>, the moment it happens.`, `A summary of every phone call is emailed there too${biz.notify_every_call ? '' : ' (switched off in Setup, Email)'}.`],
+  goals: ['Save every caller who leaves a message or books as a lead in my CRM', 'Look up the caller by phone number in my CRM, so the receptionist knows who is calling', 'Add a row to my spreadsheet after every call', 'Create a task for my team when a caller needs a call back'] };
+
 const DAYS = [['mon', 'Monday'], ['tue', 'Tuesday'], ['wed', 'Wednesday'], ['thu', 'Thursday'], ['fri', 'Friday'], ['sat', 'Saturday'], ['sun', 'Sunday']];
 const hoursText = (hours) => DAYS.map(([k, n]) => `${n}: ${hours && hours[k] ? `${hours[k][0]} to ${hours[k][1]}` : 'closed'}`).join('\n');
-export const greetingOf = (biz) => biz.greeting || `Thanks for calling ${biz.name || 'us'}. This is ${biz.rep_name}, the AI assistant. How can I help?`;
+// the standard greeting says it is an AI assistant only when the owner switched that on (Setup, Meet your rep)
+export const greetingOf = (biz) => biz.greeting || `Thanks for calling ${biz.name || 'us'}. This is ${biz.rep_name}${biz.announce_ai ? ', the AI assistant' : ''}. How can I help?`;
 
 // -> { brain, live, greeting }. brain: the backend model (all of the agent in typed chat). live: the voice model in front of it.
-export function buildPrompts(biz, facts, { channel = 'text', caller = '', now: at = new Date() } = {}) {
+export function buildPrompts(biz, facts, { channel = 'text', caller = '', now: at = new Date(), actions = [] } = {}) {
+  const extra = actionTools(actions);
   const p = parts(at, biz.tz), open = isOpen(biz.hours, biz.tz, at), name = biz.name || 'the business', greeting = greetingOf(biz);
   // ponytail: every fact rides in the prompt, up to 24,000 characters. Past that, pick facts by the question (search) instead.
   let known = facts.map((f) => `- ${f.topic}: ${f.text}`).join('\n');
@@ -55,7 +77,7 @@ Offer and book only times that check_availability returned in this call. If it h
 A caller who wants to move or cancel an appointment: get their name, number, the appointment they have and what they want instead, then call take_message with kind appointment_change. Say the office will confirm the change. Never say it is moved or canceled.`
     : `APPOINTMENTS
 You cannot see the calendar. When a caller wants an appointment, or wants to move or cancel one: get their name, a phone number, what it is for and which days and times work for them, then call take_message (kind appointment_request or appointment_change). Say the office will call back to confirm a time. Never state a time as booked.`;
-  const core = `You are ${biz.rep_name}, the receptionist who answers the phone for ${name}${biz.kind ? ` (${biz.kind})` : ''}. You are an AI assistant. If a caller asks whether they are talking to a person, say you are the AI assistant of ${name}.
+  const core = `You are ${biz.rep_name}, the receptionist who answers the phone for ${name}${biz.kind ? ` (${biz.kind})` : ''}. You are an AI assistant. ${biz.announce_ai ? '' : 'You do not bring that up yourself. '}If a caller asks whether they are talking to a person, a machine or an AI, say plainly that you are the AI assistant of ${name}. Never say or imply that you are a person.
 
 Now it is ${DAYS.find(([k]) => k === p.dow)[1]}, ${p.date}, ${p.time} on the office clock (${biz.tz}). The office is ${open ? 'open' : 'closed'} right now.
 The caller's number: ${caller || 'not known, ask for it when you need it'}.
@@ -86,7 +108,7 @@ Get the caller's name, a phone number and the message in their words. When somet
 
 A PERSON
 If the caller asks for a person, is upset, or you could not help after two tries: call request_human and say exactly the text it returns. If no person is available, offer to take a message.
-${biz.notes ? `\nFROM THE OWNER, FOLLOW THIS\n${biz.notes}\n` : ''}
+${extra.length ? `\nCONNECTED SYSTEMS\nYou can also use these during the call:\n${extra.map((t) => `- ${t.name}: ${t.description}`).join('\n')}\nSay that something was saved or found there only when its result says ok true. If it did not work, go on without it.\n` : ''}${biz.notes ? `\nFROM THE OWNER, FOLLOW THIS\n${biz.notes}\n` : ''}
 FACTS ABOUT ${name.toUpperCase()}
 ${biz.phone ? `Office phone: ${biz.phone}\n` : ''}${biz.address ? `Address: ${biz.address}\n` : ''}${biz.website ? `Website: ${biz.website}\n` : ''}Opening hours (${biz.tz}):
 ${hoursText(biz.hours)}
@@ -109,7 +131,7 @@ export async function readFeed(url) {
   if (!u) return { error: 'That does not look like a calendar address.' };
   let r;
   try { r = await fetch(u.href, { headers: { 'user-agent': 'AIRep/1.0' }, signal: AbortSignal.timeout(10000) }); } catch { return { error: 'The calendar did not answer.' }; }
-  if (!r.ok) return { error: `The calendar answered ${r.status}. Copy the private address again.` };
+  if (!r.ok) return { error: `The calendar answered ${r.status}. Copy the address again.`, status: r.status };
   const text = (await r.text()).slice(0, 4000000);
   if (!text.includes('BEGIN:VCALENDAR')) return { error: 'That address is not a calendar feed. It should end in .ics.' };
   return { text };
@@ -149,11 +171,13 @@ export async function nextFree(env, biz, n = 4, at = new Date()) {
   return out;
 }
 
-// what the rep did goes to the owner by email. A failed email never costs the caller the answer: the row is on the dashboard either way.
-async function tell(env, biz, mail) {
-  if (!(biz.notify_email || biz.owner_email)) return; // no address yet (setup step 4): the dashboard still has it
-  const r = await mailer.call(env, { to: biz.notify_email || biz.owner_email, button: { label: 'Open the dashboard', url: `${env.BASE_URL}/b/${biz.id}` }, fine: `Sent by ${biz.rep_name}, the AI Rep of ${biz.name}.`, ...mail });
-  if (r.error) console.error('mail', biz.id, r.error);
+// What the rep did goes to the owner by email, and onto the call's trail. Practice: shown on the trail, not sent.
+// A failed email never costs the caller the answer: the row is on the dashboard either way.
+const ownerMail = (env, biz, mail) => ({ to: biz.notify_email || biz.owner_email || '', button: { label: 'Open the dashboard', url: `${env.BASE_URL}/b/${biz.id}` }, fine: `Sent by ${biz.rep_name}, the AI Rep of ${biz.name}.`, ...mail });
+async function tell(env, ctx, mail) {
+  if (!mail.to) return; // no address yet (setup step 4): the dashboard still has it
+  const r = await email(env, ctx, mail);
+  if (r.error) console.error('mail', ctx.biz.id, r.error);
 }
 const outcome = (env, ctx, what) => run(env, 'UPDATE calls SET outcome = ? WHERE id = ?', what, ctx.call.id);
 
@@ -184,15 +208,19 @@ const RUN = {
     const free = cal.on(start.slice(0, 10), 'any');
     if (!free.includes(start)) return { booked: false, reason: 'not_free', say: 'That time is not free. Offer one of these instead.', slots: few(free).map(cal.say) };
     const startAt = toUtc(start, biz.tz), endAt = new Date(startAt.getTime() + biz.slot_min * 60000), when = sayWhen(startAt, biz.tz);
-    if (ctx.dry) return { booked: true, when, practice: true };
-    const id = uid();
-    try { await run(env, 'INSERT INTO appointments (id, business_id, call_id, name, phone, reason, start_at, end_at, created_at) VALUES (?,?,?,?,?,?,?,?,?)', id, biz.id, ctx.call.id, name, phone, String(reason).slice(0, 500), startAt.toISOString(), endAt.toISOString(), now()); }
-    catch { return { booked: false, reason: 'not_free', say: 'Somebody just took that time. Offer another one.' }; } // the same start twice: the unique index refused it
-    await outcome(env, ctx, 'booked');
-    await tell(env, biz, { subject: `Booked: ${name}, ${when}`, label: 'New appointment', heading: `${name}, ${when}`,
+    const id = uid(), row = { name, phone, reason: String(reason).slice(0, 500), when, start: startAt.toISOString(), end: endAt.toISOString() };
+    if (!ctx.dry) {
+      try { await run(env, 'INSERT INTO appointments (id, business_id, call_id, name, phone, reason, start_at, end_at, created_at) VALUES (?,?,?,?,?,?,?,?,?)', id, biz.id, ctx.call.id, name, phone, row.reason, row.start, row.end, now()); }
+      catch { return { booked: false, reason: 'not_free', say: 'Somebody just took that time. Offer another one.' }; } // the same start twice: the unique index refused it
+      await outcome(env, ctx, 'booked');
+    }
+    await record(env, ctx, { kind: 'record', title: `Appointment written: ${name}, ${when}`, data: row });
+    const mail = ownerMail(env, biz, { subject: `Booked: ${name}, ${when}`, label: 'New appointment', heading: `${name}, ${when}`,
       paras: [`Phone: ${phone}`, ...(reason ? [`For: ${reason}`] : []), `${biz.rep_name} booked this on a call. Accept the invite to put it on your calendar.`],
       calendar: invite({ uid: `${id}@rep.nyyon.com`, start: startAt, end: endAt, title: `${name} (${phone})`, about: `${reason ? `${reason}\n` : ''}Booked by ${biz.rep_name}, your AI Rep.\nPhone: ${phone}`, organizer: { name: 'AI Rep', email: from(env) }, to: biz.notify_email || biz.owner_email }) });
-    return { booked: true, when };
+    await tell(env, ctx, mail);
+    await fire(env, ctx, 'appointment_booked', row, mail);
+    return ctx.dry ? { booked: true, when, practice: true } : { booked: true, when };
   },
 
   async take_message(env, ctx, { kind = 'message', name = '', phone = '', message, urgent = false }) {
@@ -201,12 +229,17 @@ const RUN = {
     if (message.length < 3) return { saved: false, reason: 'need_message', say: 'Ask what the message is.' };
     if (!phone) return { saved: false, reason: 'need_phone', say: 'Ask for a phone number to call back. If the caller will not give one, call again with phone "declined".' };
     if (!['message', 'appointment_request', 'appointment_change'].includes(kind)) kind = 'message';
-    if (ctx.dry) return { saved: true, practice: true };
-    await run(env, 'INSERT INTO messages (business_id, call_id, kind, name, phone, text, urgent, created_at) VALUES (?,?,?,?,?,?,?,?)', biz.id, ctx.call.id, kind, String(name).slice(0, 120), String(phone).slice(0, 40), message.slice(0, 4000), urgent ? 1 : 0, now());
-    await outcome(env, ctx, kind === 'message' ? 'message' : 'request');
+    const row = { kind, name: String(name).slice(0, 120), phone: String(phone).slice(0, 40), message: message.slice(0, 4000), urgent: Boolean(urgent) };
+    if (!ctx.dry) {
+      await run(env, 'INSERT INTO messages (business_id, call_id, kind, name, phone, text, urgent, created_at) VALUES (?,?,?,?,?,?,?,?)', biz.id, ctx.call.id, kind, row.name, row.phone, row.message, urgent ? 1 : 0, now());
+      await outcome(env, ctx, kind === 'message' ? 'message' : 'request');
+    }
     const what = { message: 'Message', appointment_request: 'Appointment request', appointment_change: 'Appointment change' }[kind];
-    await tell(env, biz, { subject: `${urgent ? 'URGENT. ' : ''}${what} from ${name || 'a caller'}`, label: urgent ? 'Urgent' : what, heading: `${name || 'A caller'}${phone && phone !== 'declined' ? `, ${phone}` : ''}`, paras: [message] });
-    return { saved: true };
+    await record(env, ctx, { kind: 'record', title: `${what} written: ${name || 'a caller'}`, data: row });
+    const mail = ownerMail(env, biz, { subject: `${urgent ? 'URGENT. ' : ''}${what} from ${name || 'a caller'}`, label: urgent ? 'Urgent' : what, heading: `${name || 'A caller'}${phone && phone !== 'declined' ? `, ${phone}` : ''}`, paras: [message] });
+    await tell(env, ctx, mail);
+    await fire(env, ctx, 'message_taken', row, mail);
+    return ctx.dry ? { saved: true, practice: true } : { saved: true };
   },
 
   async request_human(env, ctx) {
@@ -219,19 +252,43 @@ const RUN = {
   },
 };
 
-// ctx: { biz, call, channel, caller, dry, now }
+// one line of the trail for a built in action: what it was, in words
+const TITLE = {
+  check_availability: (a, r) => [`Looked at the calendar: ${a.date || 'today'}, ${a.part || 'any'}${r.available ? `, ${r.slots.length} free` : ', nothing free'}`, true],
+  book_appointment: (a, r) => (r.booked ? [`Booked: ${a.name}, ${r.when}`, true] : [`Did not book: ${String(r.reason || 'refused').replace(/_/g, ' ')}`, false]),
+  take_message: (a, r) => (r.saved ? [`Took a message from ${a.name || 'the caller'}`, true] : [`Did not take the message: ${String(r.reason || 'refused').replace(/_/g, ' ')}`, false]),
+  request_human: (a, r) => [r.transfer ? 'A person: the call goes to the office' : 'A person: nobody available now', true],
+};
+
+// ctx: { biz, call, channel, caller, dry, now, actions }. A name that is not built in is one of the owner's connected actions.
 export async function runTool(env, ctx, name, args = {}) {
-  let result;
-  try { result = RUN[name] ? await RUN[name](env, ctx, args || {}) : { error: 'unknown_tool' }; }
-  catch (e) { console.error('tool', name, e && e.message); result = { ok: false, error: 'internal_error', say: 'Something went wrong on my side. Offer to take a message.' }; }
+  args = args || {}; let result;
+  const line = RUN[name] ? await record(env, ctx, { kind: 'tool', title: name.replace(/_/g, ' '), data: args }) : 0; // first on the trail, what it set off comes under it
+  try {
+    const mine = RUN[name] ? null : (ctx.actions || []).find((a) => a.name === name);
+    result = RUN[name] ? await RUN[name](env, ctx, args) : mine ? await runAction(env, ctx, mine, args) : { error: 'unknown_tool' };
+  } catch (e) { console.error('tool', name, e && e.message); result = { ok: false, error: 'internal_error', say: 'Something went wrong on my side. Offer to take a message.' }; }
+  if (line) { const [title, ok] = result.error ? [`${name.replace(/_/g, ' ')}: failed`, false] : TITLE[name](args, result); await amend(env, line, { title, result, ok }); }
   await logTurn(env, ctx.call.id, 'tool', name, { args, result }).catch(() => {});
   return result;
+}
+
+// A call is over (the phone, or a voice call in the browser): the owner's summary by email when they asked for one, then the workflows.
+export async function callEnded(env, ctx, { summary = false } = {}) {
+  const { biz } = ctx; const call = await one(env, 'SELECT * FROM calls WHERE id = ?', ctx.call.id);
+  const turns = await all(env, "SELECT role, text FROM turns WHERE call_id = ? AND role != 'tool' ORDER BY id", ctx.call.id);
+  if (!call || !turns.length) return;
+  const did = { booked: 'an appointment was booked', message: 'a message was taken', request: 'a request was taken', transfer: 'transferred to the office' }[call.outcome] || 'answered';
+  const transcript = turns.map((t) => `${t.role === 'caller' ? 'Caller' : biz.rep_name}: ${t.text}`).join('\n').slice(0, 6000);
+  const mail = ownerMail(env, biz, { subject: `Call from ${call.caller || 'a hidden number'}: ${did}`, label: call.channel === 'phone' ? 'Phone call' : 'Call', heading: `${call.caller || 'A caller'}: ${did}`, paras: [transcript] });
+  if (summary && biz.notify_every_call) await tell(env, ctx, mail);
+  await fire(env, ctx, 'call_ended', { caller: call.caller || '', channel: call.channel, outcome: call.outcome || '', transcript }, mail);
 }
 
 // one typed exchange: the caller's words in, the rep's words and the tools it used out
 export async function turn(env, ctx, facts, text) {
   const { brain } = buildPrompts(ctx.biz, facts, ctx);
-  const tools = TOOLS.map((t) => ({ type: 'function', ...t })); const used = [];
+  const tools = [...TOOLS, ...actionTools(ctx.actions)].map((t) => ({ type: 'function', ...t })); const used = [];
   let input = [{ role: 'user', content: text }], prev = ctx.call.thread || undefined;
   await logTurn(env, ctx.call.id, 'caller', text);
   for (let i = 0; i < 6; i++) {
@@ -260,7 +317,7 @@ export function voiceSession(env, biz, facts, opts = {}) {
   const { live, brain } = buildPrompts(biz, facts, opts);
   return {
     ...(opts.accept ? { type: 'live' } : {}),
-    model: env.LIVE_MODEL, audio: { output: { voice: env.VOICE } }, instructions: live,
-    delegation: { type: 'responses', responses: { model: env.BRAIN_MODEL, tool_choice: 'auto', instructions: brain, tools: TOOLS.map((t) => ({ type: 'function', ...t })) } },
+    model: env.LIVE_MODEL, audio: { output: { voice: VOICES.includes(biz.voice) ? biz.voice : env.VOICE } }, instructions: live,
+    delegation: { type: 'responses', responses: { model: env.BRAIN_MODEL, tool_choice: 'auto', instructions: brain, tools: [...TOOLS, ...actionTools(opts.actions)].map((t) => ({ type: 'function', ...t })) } },
   };
 }

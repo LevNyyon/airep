@@ -4,9 +4,9 @@
 // when request_human granted it, and emails the owner the call when it ends.
 // Built the way OpenAI's SIP calls work, and not yet proven on a live line (README, "Connect a phone number").
 import openai from '../gateways/openai.js';
-import mailer from '../gateways/mailer.js';
-import { runTool, greetingOf } from '../lib/agent.js';
-import { getBiz, one, all, run, now, logTurn } from '../lib/store.js';
+import { runTool, greetingOf, callEnded } from '../lib/agent.js';
+import { getActions } from '../lib/connect.js';
+import { getBiz, one, run, now, logTurn } from '../lib/store.js';
 
 const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json' } });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -23,7 +23,7 @@ export class CallSession {
     const a = await openai.call(this.env, { op: 'attach', session_id });
     if (a.error) return json({ error: a.error }, 502);
     this.sid = session_id; this.ws = a.socket;
-    this.ctx = { biz, call, channel: 'phone', caller: caller || '', dry: false, get now() { return new Date(); } };
+    this.ctx = { biz, call, channel: 'phone', caller: caller || '', dry: false, actions: await getActions(this.env, biz.id), get now() { return new Date(); } };
     this.ws.addEventListener('message', (m) => this.on(m.data).catch((e) => console.error('call', this.sid, e && e.message)));
     this.ws.addEventListener('close', () => this.finish());
     this.ws.addEventListener('error', () => this.finish());
@@ -84,17 +84,11 @@ export class CallSession {
     if (this.done) return;
     this.done = true; this.flush();
     try { this.ws.close(); } catch { /* closed */ }
-    const env = this.env, { biz } = this.ctx;
+    const env = this.env;
     await run(env, 'UPDATE calls SET ended_at = ? WHERE id = ?', now(), this.sid).catch(() => {});
     await this.state.storage.deleteAll().catch(() => {});
-    if (!biz.notify_every_call || !(biz.notify_email || biz.owner_email)) return;
     await sleep(500); // the last line is on its way to the table
-    const call = await one(env, 'SELECT * FROM calls WHERE id = ?', this.sid);
-    const turns = await all(env, "SELECT role, text FROM turns WHERE call_id = ? AND role != 'tool' ORDER BY id", this.sid);
-    if (!turns.length) return;
-    const did = { booked: 'an appointment was booked', message: 'a message was taken', request: 'a request was taken', transfer: 'transferred to the office' }[call.outcome] || 'answered';
-    await mailer.call(env, { to: biz.notify_email || biz.owner_email, subject: `Call from ${call.caller || 'a hidden number'}: ${did}`, label: 'Phone call', heading: `${call.caller || 'A caller'}: ${did}`,
-      paras: [turns.map((t) => `${t.role === 'caller' ? 'Caller' : biz.rep_name}: ${t.text}`).join('\n').slice(0, 6000)], button: { label: 'Open the dashboard', url: `${env.BASE_URL}/b/${biz.id}` } });
+    await callEnded(env, this.ctx, { summary: true }).catch((e) => console.error('call end', this.sid, e && e.message));
   }
 
   // the longest a call may run
