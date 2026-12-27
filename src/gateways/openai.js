@@ -1,0 +1,96 @@
+// GATEWAY: boundary to OpenAI. No reasoning. Ops:
+//   respond { model, instructions, input, tools?, previous_response_id?, timeout_ms? }
+//                                             one call of the Responses API (typed chat, reading a website): output items, the text, the usage.
+//                                             The caller runs the tool loop (function_call items out, function_call_output items in).
+//   webrtc  { sdp, session }                  browser voice: the page's offer in, the answer SDP and the session id out
+//   accept  { session_id, session }           a phone call (SIP): accept it with the rep's session
+//   reject  { session_id, status_code }       refuse a phone call
+//   hangup  { session_id }                    end a phone call
+//   refer   { session_id, target_uri }        transfer a phone call to a person (sip: or tel: URI)
+//   attach  { session_id }                    open the sideband WebSocket of a call: events in, commands out
+// attach returns the live socket itself ({ socket }); every other op is JSON in and out.
+// The API key never leaves the server. OPENAI_API_HOST selects the region (api.openai.com or eu.api.openai.com).
+const host = (env) => env.OPENAI_API_HOST || 'api.openai.com';
+
+async function post(env, path, body, extraHeaders = {}) {
+  const r = await fetch(`https://${host(env)}${path}`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${env.OPENAI_API_KEY}`, 'Content-Type': 'application/json', ...extraHeaders },
+    body: JSON.stringify(body ?? {}),
+  });
+  const text = await r.text();
+  if (!r.ok) return { error: `openai: HTTP ${r.status} ${text.slice(0, 400)}` };
+  return { ok: true, text };
+}
+
+const OPS = {
+  async respond(env, { model, instructions, input, tools, previous_response_id, reasoning_effort, timeout_ms = 25000 }) {
+    if (!model || !input) return { error: 'openai: model and input are required' };
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), Math.max(1000, timeout_ms));
+    try {
+      const r = await fetch(`https://${host(env)}/v1/responses`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${env.OPENAI_API_KEY}`, 'Content-Type': 'application/json' },
+        signal: ctl.signal,
+        body: JSON.stringify({
+          model, instructions, input, ...(tools && tools.length ? { tools } : {}), ...(previous_response_id ? { previous_response_id } : {}),
+          ...(reasoning_effort ? { reasoning: { effort: reasoning_effort } } : {}),
+        }),
+      });
+      const text = await r.text();
+      if (!r.ok) return { error: `openai: HTTP ${r.status} ${text.slice(0, 400)}` };
+      const j = JSON.parse(text);
+      const output = j.output || [];
+      const said = output.filter((o) => o.type === 'message').flatMap((o) => o.content || []).filter((c) => c.type === 'output_text').map((c) => c.text).join('');
+      return { id: j.id, output, text: said, usage: j.usage || null, status: j.status || null };
+    } catch (e) {
+      return { error: e.name === 'AbortError' ? 'openai: timeout' : `openai: ${e.message}` };
+    } finally {
+      clearTimeout(timer);
+    }
+  },
+  async webrtc(env, { sdp, session }) {
+    if (!sdp) return { error: 'openai: sdp is required' };
+    const r = await post(env, '/v1/live/sessions', { session, transport: { type: 'webrtc', sdp } });
+    if (r.error) return r;
+    const j = JSON.parse(r.text);
+    return { sdp: j.transport.sdp, session_id: j.session && j.session.id };
+  },
+  async accept(env, { session_id, session }) {
+    // OPENAI_LIVE_ALPHA (a var or a secret) adds an OpenAI-Alpha header, if OpenAI ever asks for one on accept
+    return post(env, `/v1/live/sessions/${encodeURIComponent(session_id)}/accept`, { session }, env.OPENAI_LIVE_ALPHA ? { 'OpenAI-Alpha': env.OPENAI_LIVE_ALPHA } : {});
+  },
+  async reject(env, { session_id, status_code = 503 }) {
+    return post(env, `/v1/live/sessions/${encodeURIComponent(session_id)}/reject`, { status_code });
+  },
+  async hangup(env, { session_id }) {
+    return post(env, `/v1/live/sessions/${encodeURIComponent(session_id)}/hangup`, {});
+  },
+  async refer(env, { session_id, target_uri }) {
+    return post(env, `/v1/live/sessions/${encodeURIComponent(session_id)}/refer`, { target_uri });
+  },
+  async attach(env, { session_id }) {
+    const r = await fetch(`https://${host(env)}/v1/live/sessions/${encodeURIComponent(session_id)}/attach`, {
+      headers: { Upgrade: 'websocket', Authorization: `Bearer ${env.OPENAI_API_KEY}` },
+    });
+    if (!r.webSocket) return { error: `openai: attach failed, HTTP ${r.status}` };
+    r.webSocket.accept();
+    return { socket: r.webSocket };
+  },
+};
+
+export default {
+  slug: 'openai',
+  service: 'OpenAI (voice sessions, Responses API)',
+
+  async call(env, { op = 'webrtc', ...input } = {}) {
+    if (!env.OPENAI_API_KEY) return { error: 'openai: OPENAI_API_KEY is not set' };
+    if (!OPS[op]) return { error: `openai: unknown op ${op}` };
+    try {
+      return await OPS[op](env, input);
+    } catch (e) {
+      return { error: `openai: ${e.message}` };
+    }
+  },
+};

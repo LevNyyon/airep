@@ -1,0 +1,80 @@
+// The look: monochrome ink on paper, a faint 56px grid, hairlines,
+// Inter + JetBrains Mono, mono uppercase labels. Color carries state only. Pages never build a document: they call shell().
+export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+export const go = (to, headers = {}) => new Response(null, { status: 303, headers: { location: to, ...headers } });
+export const pill = (text, cls = '') => `<span class="pill ${cls}">${esc(text)}</span>`;
+export const FONTS = '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">';
+const MARK = 'M33,0 L64,0 L64,66 L33,50 L33,0 Z M0,4 L31,20 L31,70 L0,70 L0,4 Z';
+export const LOGO = `<svg class="nlogo" viewBox="0 0 64 70" aria-hidden="true"><path fill="currentColor" d="${MARK}"/></svg>`;
+export const FAVICON = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="-8 -5 80 80"><path fill="#0A0A0A" d="${MARK}"/></svg>`)}`;
+
+// the app's own tab icon: a plain ink dot (the Nyyon mark above is for our site's landing page only)
+export const ICON = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><circle cx="16" cy="16" r="11" fill="#0A0A0A"/></svg>')}`;
+
+export const CSS = `:root{--paper:#FAFAF9;--ink:#0A0A0A;--line:#E7E5E4;--mute:#78716C;--card:#FFFFFF;--grid:10,10,10;--glass:rgba(250,250,249,.75);
+--green:#22A06B;--greentext:#1a7f4b;--greenbg:#eef8f2;--amber:#b45309;--amberbg:#fdf6ec;--red:#b91c1c}
+@media (prefers-color-scheme:dark){:root{--paper:#09090B;--ink:#FAFAF9;--line:#27272A;--mute:#A1A1AA;--card:#18181B;--grid:250,250,250;--glass:rgba(9,9,11,.75);
+--greentext:#4cc38a;--greenbg:rgba(34,160,107,.12);--amber:#f0a44b;--amberbg:rgba(240,164,75,.1);--red:#f87171}}
+*{box-sizing:border-box}html{color-scheme:light dark}html,body{overflow-x:clip}
+body{margin:0;font-family:'Inter',system-ui,sans-serif;font-size:15px;line-height:1.55;background-color:var(--paper);color:var(--ink);-webkit-font-smoothing:antialiased;
+background-image:linear-gradient(to right,rgba(var(--grid),.04) 1px,transparent 1px),linear-gradient(to bottom,rgba(var(--grid),.04) 1px,transparent 1px);background-size:56px 56px}
+a{color:var(--ink)}:focus-visible{outline:1.5px solid var(--ink);outline-offset:2px;border-radius:4px}
+.micro,.sech,.pill,.nav,.num,.steps{font-family:'JetBrains Mono',ui-monospace,monospace}
+.micro{font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute)}
+.top{border-bottom:1px solid var(--line);background:var(--glass);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);position:sticky;top:0;z-index:5}
+.top .in{max-width:960px;min-height:56px;margin:0 auto;padding:0 16px;display:flex;align-items:center;justify-content:space-between;gap:20px}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink);flex:none}.nlogo{width:18px;height:20px;flex:none}
+.wm{font-weight:600;font-size:14px;letter-spacing:.06em;line-height:1.1}.wm span{font-weight:400;color:var(--mute);letter-spacing:0}
+.who{font-size:13px;color:var(--mute);flex:none}.who a{color:var(--mute)}
+.nav{display:flex;gap:20px;overflow-x:auto;scrollbar-width:none;flex:1;font-size:10px;text-transform:uppercase;letter-spacing:.14em}.nav::-webkit-scrollbar{display:none}
+.nav a{color:var(--mute);text-decoration:none;white-space:nowrap;padding:6px 0;border-bottom:1px solid transparent}.nav a:hover,.nav a.on{color:var(--ink)}.nav a.on{border-color:var(--ink)}
+main{max-width:960px;margin:0 auto;padding:36px 16px 80px}main.narrow{max-width:640px}
+h1{font-size:28px;line-height:1.2;font-weight:600;letter-spacing:-.02em;margin:0 0 6px;text-wrap:balance}
+h2{font-size:17px;font-weight:600;letter-spacing:-.01em;margin:0 0 4px}
+.lead{color:var(--mute);margin:0 0 24px;max-width:56ch}
+.sech{font-size:10px;text-transform:uppercase;letter-spacing:.14em;color:var(--mute);font-weight:500;margin:32px 0 10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px;margin:0 0 10px}
+.muted{color:var(--mute)}.small{font-size:13px}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.spread{justify-content:space-between}.t{font-weight:600}
+label{display:block;font-size:13px;font-weight:500;margin:16px 0 6px}label .muted{font-weight:400}label.check{display:flex;gap:8px;align-items:center;font-weight:400;font-size:14px}
+textarea,input[type=email],input[type=text],input[type=url],input[type=tel],input[type=time]{width:100%;font:inherit;font-size:15px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+input[type=time]{width:auto;padding:6px 8px;font-size:14px}
+textarea:focus,input:focus,select:focus{outline:none;border-color:var(--ink)}textarea{min-height:90px;resize:vertical;line-height:1.5}
+button,.btn{font-family:inherit;font-size:14px;font-weight:500;background:var(--ink);color:var(--paper);border:1px solid var(--ink);border-radius:8px;padding:9px 16px;cursor:pointer;text-decoration:none;display:inline-block}
+button:hover,.btn:hover{opacity:.88}button.ghost,.btn.ghost{background:var(--card);color:var(--ink);border-color:var(--line);font-size:13px;padding:6px 12px}button.ghost:hover,.btn.ghost:hover{border-color:var(--ink);opacity:1}
+button:disabled{opacity:.4;cursor:default}button.link{background:none;border:0;color:var(--mute);padding:0;font-size:13px;text-decoration:underline}
+select{font:inherit;font-size:15px;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);width:100%}
+.pill{display:inline-flex;align-items:center;gap:5px;font-size:10px;text-transform:uppercase;letter-spacing:.06em;border:1px solid var(--line);border-radius:999px;padding:2px 9px;color:var(--mute);white-space:nowrap;background:var(--card)}
+.pill.good{color:var(--greentext);border-color:var(--green);background:var(--greenbg)}.pill.warm{color:var(--amber);border-color:var(--amber);background:var(--amberbg)}.pill.hot{color:var(--red);border-color:var(--red)}
+.note{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin:12px 0;font-size:13px;background:var(--paper)}
+.note.ok{color:var(--greentext);border-color:var(--green);background:var(--greenbg)}.note.bad{color:var(--red);border-color:var(--red)}.note.warm{color:var(--amber);border-color:var(--amber);background:var(--amberbg)}
+.none{font-size:13px;color:var(--mute);padding:14px 4px}
+code{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:.88em;background:var(--card);border:1px solid var(--line);border-radius:5px;padding:1px 5px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0 8px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}.stat b{display:block;font:500 24px/1.2 'JetBrains Mono',ui-monospace,monospace;margin-top:2px}
+.steps{display:flex;gap:6px;margin:0 0 28px;font-size:10px;text-transform:uppercase;letter-spacing:.1em;flex-wrap:wrap}
+.steps a,.steps span{display:flex;align-items:center;gap:7px;padding:6px 11px;border:1px solid var(--line);border-radius:999px;color:var(--mute);text-decoration:none;background:var(--card)}
+.steps .on{color:var(--paper);background:var(--ink);border-color:var(--ink)}.steps .done{color:var(--ink)}.steps i{font-style:normal;opacity:.6}
+.hours{display:grid;grid-template-columns:auto auto 1fr;gap:8px 14px;align-items:center;font-size:14px}.hours label{margin:0}
+details.item{background:var(--card);border:1px solid var(--line);border-radius:10px;margin:0 0 8px}details.item>summary{padding:12px 16px;cursor:pointer;list-style:none;display:flex;gap:10px;align-items:center;justify-content:space-between}
+details.item>summary::-webkit-details-marker{display:none}details.item[open]>summary{border-bottom:1px solid var(--line)}details.item .in{padding:14px 16px}
+details.how{margin:8px 0;font-size:14px}details.how summary{cursor:pointer;font-weight:500}details.how ol{margin:8px 0 0;padding-left:20px;color:var(--mute)}
+.fact{display:grid;grid-template-columns:1fr auto;gap:4px 12px;padding:12px 0;border-top:1px solid var(--line)}.fact:first-child{border-top:0}.fact .t{font-size:14px}.fact p{margin:2px 0 0;font-size:14px;color:var(--mute)}
+.chat{display:flex;flex-direction:column;gap:8px;min-height:220px;max-height:440px;overflow-y:auto;padding:4px 2px 12px}
+.msg{max-width:82%;padding:9px 13px;border-radius:14px;font-size:15px;line-height:1.45;white-space:pre-wrap}
+.msg.rep{align-self:flex-start;background:var(--paper);border:1px solid var(--line);border-bottom-left-radius:4px}
+.msg.caller{align-self:flex-end;background:var(--ink);color:var(--paper);border-bottom-right-radius:4px}
+.did{align-self:flex-start;display:inline-flex;gap:6px;align-items:center;font:500 11px/1 'JetBrains Mono',ui-monospace,monospace;color:var(--greentext);border:1px solid var(--green);background:var(--greenbg);border-radius:999px;padding:5px 10px}
+.did.no{color:var(--mute);border-color:var(--line);background:var(--card)}
+.say{display:flex;gap:8px;margin-top:8px}.say input{flex:1;min-width:0}
+.tries{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 0}.tries button{font-size:12px;padding:5px 10px}
+@media (max-width:560px){h1{font-size:23px}.msg{max-width:92%}}`;
+
+// user: { email, operator } or null. biz: the business whose pages these are (adds its nav). on: which nav item is lit.
+export function shell({ title, user, biz, on = '', body, script = '', narrow = false }) {
+  const nav = biz ? [['', 'Overview'], ['/knowledge', 'Knowledge'], ['/try', 'Try it'], ['/setup', 'Setup']].map(([p, l]) => `<a href="/b/${biz.id}${p}"${on === l ? ' class="on"' : ''}>${l}</a>`).join('') : '';
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} · AI Rep</title>
+<link rel="icon" href="${ICON}">${FONTS}<style>${CSS}</style></head><body>
+<header class="top"><div class="in"><a class="brand" href="/app"><span class="wm">AI Rep</span></a><nav class="nav">${nav}</nav>
+<span class="who">${user ? `${esc(user.email || 'Owner')} · <a href="/out">Sign out</a>` : ''}</span></div></header>
+<main${narrow ? ' class="narrow"' : ''}>${body}</main>${script ? `<script>${script}</script>` : ''}</body></html>`;
+}

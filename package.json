@@ -1,0 +1,16 @@
+{
+  "name": "airep",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AI Rep: a receptionist that answers your business phone. It answers from your own facts, books, takes messages and hands over. On your own Cloudflare and OpenAI accounts.",
+  "license": "MIT",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "dev": "wrangler d1 migrations apply DB --local && wrangler dev --port 8833",
+    "check": "node scripts/check.mjs",
+    "test:text": "node scripts/text-test.mjs"
+  },
+  "dependencies": { "wrangler": "^4.177.0" }
+}

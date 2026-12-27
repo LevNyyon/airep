@@ -1,0 +1,34 @@
+{
+  "demo-clinic": {
+    "name": "Riverside Family Practice", "kind": "Medical practice", "phone": "+15185550100", "address": "214 Maple Street, Suite 3, Albany, NY 12203",
+    "tz": "America/New_York", "booking": "book", "slot_min": 30, "rep_name": "Riley",
+    "hours": { "mon": ["08:00", "17:00"], "tue": ["08:00", "17:00"], "wed": ["08:00", "17:00"], "thu": ["08:00", "17:00"], "fri": ["08:00", "17:00"] },
+    "facts": [
+      { "topic": "Doctors", "text": "Dr. Anna Reyes and Dr. Samuel Okafor, both family medicine. Dr. Okafor also sees children." },
+      { "topic": "Insurance", "text": "The practice is out of network with every insurance plan. Patients pay at the visit and get a superbill they can send to their insurer for reimbursement." },
+      { "topic": "Prices", "text": "A new patient visit is 60 minutes and costs 350 dollars. A follow up visit is 30 minutes and costs 180 dollars." },
+      { "topic": "Payment", "text": "Cards, checks, HSA and FSA cards. No cash." },
+      { "topic": "Parking", "text": "Free parking in the lot behind the building. The entrance is on Elm Street." },
+      { "topic": "Prescription refills", "text": "Allow 48 hours. Ask your pharmacy to send the request, or leave a message with the medication name and your pharmacy." },
+      { "topic": "Prior authorizations", "text": "The office handles prior authorizations. Leave a message with the medication, the pharmacy and the insurance company. It usually takes 3 business days." },
+      { "topic": "Cancellation policy", "text": "Cancel or move a visit at least 24 hours ahead. Later than that there is a 75 dollar fee." },
+      { "topic": "Video visits", "text": "Follow up visits can be by video. New patients are seen in person." },
+      { "topic": "Ages", "text": "Patients from age 5 and up." },
+      { "topic": "Lab work", "text": "Blood draws are done in the office on weekday mornings from 8 to 11. Established patients do not need an appointment for a blood draw." },
+      { "topic": "School and sports forms", "text": "Forms are filled in within 3 business days and cost 25 dollars." }
+    ]
+  },
+  "demo-plumber": {
+    "name": "Bright Pipe Plumbing", "kind": "Plumbing, home services", "phone": "+15185550150", "address": "",
+    "tz": "America/New_York", "booking": "request", "slot_min": 60, "rep_name": "Sam",
+    "hours": { "mon": ["07:00", "18:00"], "tue": ["07:00", "18:00"], "wed": ["07:00", "18:00"], "thu": ["07:00", "18:00"], "fri": ["07:00", "18:00"], "sat": ["08:00", "14:00"] },
+    "facts": [
+      { "topic": "Service area", "text": "Albany, Troy, Schenectady, Saratoga Springs and the towns between them." },
+      { "topic": "Service call fee", "text": "A visit costs 89 dollars. It is taken off the bill when we do the repair." },
+      { "topic": "Water heaters", "text": "We repair and install tank and tankless water heaters. Estimates for a new install are free." },
+      { "topic": "Other work", "text": "Leaks, clogged drains, toilets, faucets, sump pumps, burst pipes and gas line repair." },
+      { "topic": "License", "text": "Licensed and insured in New York State." },
+      { "topic": "Payment", "text": "Cards, checks and cash. Payment is due when the job is done." }
+    ]
+  }
+}

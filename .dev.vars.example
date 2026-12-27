@@ -1,0 +1,5 @@
+KEY=local-key
+BASE_URL=http://localhost:8833
+MAIL_DOMAIN=example.com
+DEV=1
+# OPENAI_API_KEY=sk-...   your own key, to talk to the rep on your computer
