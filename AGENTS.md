@@ -29,9 +29,11 @@ OpenAI key. No build step, one dependency (wrangler). Keep it small.
 |---|---|
 | `/start` | Login with the install key (`npm run setup -- --login` opens it with the key after the #). That person is the operator and sees every business |
 | `/signin` | A business's owner (named by the operator in Setup, step 4) gets a link by email and sees only their business |
-| `/app` | The businesses. `/b/<id>`: what waits for the owner, appointments, every call word for word |
-| `/b/<id>/setup` | The five steps, and the settings afterwards. `/b/<id>/knowledge`: the facts. `/b/<id>/try`: type or talk to the rep |
+| `/app` | Opens the business. An install is one business unless its operator adds more: only then is there a list (`/app/all`) and a switch on the business's name in the header. The text suite's demo businesses (ids `demo-...`) are fixtures and show in no list; they open by their address |
+| `/b/<id>` | Calls: what waits for the owner, appointments, every call word for word. The menu, in the order an owner works: Calls, the rep's name, Knowledge, Actions, Settings. The header also says whether the phone line answers |
+| `/b/<id>/setup` | The six steps (website, business, calendar, email, meet the rep, phone line), one screen each in the phone guide's pattern. Afterwards it is Settings, four pages: Business, Calendar, Email, Phone line. `/b/<id>/knowledge`: the facts and the website they are read from. `/b/<id>/try`: the rep's own page: talk or type to it, its voice, name, greeting and rules |
 | `POST /api/b/<id>/chat` | One typed turn: `{ text, call_id?, dry? }` in, `{ call_id, reply, tools }` out. Header `x-airep-key: <install key>` |
+| `POST /api/b/<id>/line/code` | The operator makes a business's line code (the button "Connect a phone" in Setup does the same). Shown once. The phone line sends its secret half as `x-airep-line`: that opens `POST /line/hello`, `/line/bye` (the phone disconnects itself: the code stops), `/line/list` and `/line/move` (the phone's own switch to another business of the install) and the voice doors, as the channel `line`, and nothing else |
 | `POST /openai/webhook` | OpenAI calls it when a phone call comes in (README, "Connect a phone number") |
 
 **Where things are**
@@ -44,7 +46,7 @@ OpenAI key. No build step, one dependency (wrangler). Keep it small.
 - `src/lib/ics.js`, `slots.js`, `time.js` are pure: calendar feeds, free times, time zones.
 - `phone/` is a spare Android phone as the phone line, over USB, with no SIP: `guide.html` is the page at `/phone` (`src/pages/phone.js`
   serves it; Envoy serves the same file), `connect.mjs` checks a phone, `bridge.mjs` answers its calls through the browser voice door
-  with the install key, `phone.mjs` is the phone over adb, `helper/` the small program that carries call sound on the phone. It has its
+  with a line code (`--code`, from Setup) or, with none, the install key, `phone.mjs` is the phone over adb, `helper/` the small program that carries call sound on the phone. It has its
   own `package.json`. The folder is the same in AI Rep and in Envoy, `bridge.mjs` aside: change both.
 - `wrangler.json` is the template. `deploy.json` is this install, written by `scripts/setup.mjs`, never in git. `.key` holds the install
   key and the OpenAI key, never in git.
@@ -57,8 +59,13 @@ OpenAI key. No build step, one dependency (wrangler). Keep it small.
 - **Text suite before voice.** After any change to `agent.js`: `npm run test:text`. A new behavior gets a scenario in `tests/scenarios.json`.
 - Every row carries `business_id`. An owner sees only their business; the operator sees all. There is no sign up.
 - Model time is capped per business per day (`CAP` in `src/index.js`).
+- **A phone line holds a line code, never the install key.** One code per business, kept as a hash, turned off in Setup. The code decides
+  the business, not the address it is sent to: "Move the phone here" in Setup (or `{ from }` to `/line/code`, or the phone's own `/line/move`)
+  hands the code to another business and the phone needs nothing done to it. `npm run check:line`
+  proves what it opens and what it does not, with no model and no phone. Run it after a change to `lineApi` or `repApi`.
 - The SIP phone path is built and was not yet proven on a live line when this was written. Say so if asked. The Android phone in
-  `phone/` answered one real incoming call on one phone (a Galaxy A07) on 2026-12-27; nothing else about it is proven.
+  `phone/` answered one real incoming call on one phone (a Galaxy A07) on 2026-12-27; nothing else about it is proven. That call ran by the install
+  key. A line code (`bridge.mjs --code`) has not carried a real call yet, and the Phone Line app that Setup names is not published.
 - **Everything a call does goes on its trail.** An email goes out through `email()`, a row that is written gets a `record()`, a connected
   system is reached only through `runAction()`. Practice shows what would go out and sends nothing. A connected system's key is stored
   encrypted and never reaches the page, the model or the trail.

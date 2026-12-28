@@ -6,7 +6,8 @@ import { esc } from '../lib/ui.js';
 import { greetingOf, VOICES } from '../lib/agent.js';
 import { fxHtml } from './actions.js';
 
-export function tryWidget(biz) {
+// lean: inside a Setup step, where the numbered things to do already say how to use it
+export function tryWidget(biz, { lean = false } = {}) {
   const asks = biz.booking === 'book'
     ? ['When can I come in? Mornings are best.', 'What are your hours?', 'I need to leave a message.', 'Can I talk to a person?']
     : ['Can I get an appointment this week?', 'What are your hours?', 'I need to leave a message.', 'Can I talk to a person?'];
@@ -14,7 +15,7 @@ export function tryWidget(biz) {
 <div class="callbar"><button type="button" class="callbtn" id="talk"><i></i><span>Talk to ${esc(biz.rep_name)}</span></button>
 <label class="voice">Voice <select id="voice" aria-label="The rep's voice">${VOICES.map((v) => `<option${v === biz.voice ? ' selected' : ''}>${v}</option>`).join('')}</select></label>
 <label class="check small" style="margin:0 0 0 auto"><input type="checkbox" id="dry"> Practice: nothing is saved or emailed</label></div>
-<div class="row spread" style="margin:0 0 8px"><span class="small muted" id="status">Press the button, allow the microphone, and talk the way a caller would. Hang up when you are done.</span>
+<div class="row spread" style="margin:0 0 8px"><span class="small muted" id="status">${lean ? '' : 'Press the button, allow the microphone, and talk the way a caller would. Hang up when you are done.'}</span>
 <span class="meters" id="meters" style="display:none"><span>You<span class="meter"><b id="m-you"></b></span></span><span>${esc(biz.rep_name)}<span class="meter"><b id="m-rep"></b></span></span></span></div>
 <div class="chat" id="chat" aria-live="polite"></div>
 <div class="tries" id="tries">${asks.map((a) => `<button type="button" class="ghost">${esc(a)}</button>`).join('')}</div>

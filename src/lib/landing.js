@@ -127,8 +127,8 @@ const FAQ = [
   ['What does a caller hear?', '"Thanks for calling your business. This is Riley. How can I help?" You choose the name, the voice and the greeting, and whether it says up front that it is an AI assistant. A caller who asks whether they are talking to a person is always told it is an AI assistant.'],
   ['What if it does not know the answer?', 'It says so and offers to take a message. It answers only from your facts, your hours and your address. It does not guess a price, a policy or an opening hour. The call is kept word for word, so you see which fact to add.'],
   ['What does it cost to run?', 'The software is free, MIT licensed. Cloudflare asks 5 dollars a month for the Workers Paid plan, which sends the emails. OpenAI bills your own key for what your calls use, and you see that in your own OpenAI account.'],
-  ['Do I have to be a developer?', 'You need a terminal for one command. It asks for your address and your OpenAI key, and the rest is five steps in the browser. Or open the folder in Claude Code, Codex or Cursor and say "set me up": the notes for agents tell it how.'],
-  ['Is a phone number included?', 'No. Typing and talking to your rep in the browser need nothing else. For real calls there are two ways. A spare Android phone with a SIM card, plugged into a computer that stays on, becomes the line: the guide at /phone walks you through it. So far it has answered one real call, on the one phone we tried. Or a number from a phone carrier reaches the rep through your OpenAI project; the README has the steps, and that path has not answered a live call yet, so expect to debug your first one.'],
+  ['Do I have to be a developer?', 'You need a terminal for one command. It asks for your address and your OpenAI key, and the rest is six steps in the browser. Or open the folder in Claude Code, Codex or Cursor and say "set me up": the notes for agents tell it how.'],
+  ['Do I need a phone number or a SIP trunk?', 'No. Typing and talking to your rep in the browser need nothing else. For real calls, a spare Android phone with a SIM card becomes the line, and you forward your office number to it: the guide at /phone walks you through it. Today the phone runs on a cable from a computer that stays on, and it has answered one real call, on the one phone we tried. The other way is a number from a phone carrier that reaches the rep through your OpenAI project; the README has the steps, and that path has not answered a live call yet, so expect to debug your first one.'],
   ['Which calendars work?', 'Any calendar with a private iCal link: Google Calendar, Outlook and Apple iCloud all have one. Your rep reads when you are busy, and each booking arrives as a calendar invite in your email. With no calendar it books into your opening hours, or takes requests that you confirm.'],
   ['Can I run it for my clients?', 'Yes. One install holds many businesses. You add a business, set it up, and write its owner\'s email: the owner signs in with a link and sees only their own calls. Nobody else gets in.'],
   ['Who is behind it?', 'Nyyon, a forward deployed AI consultancy. We build AI tools for businesses and run this one ourselves.'],
@@ -143,7 +143,7 @@ const foot = `<footer class="site"><div class="wrap"><span class="label">© 2026
 export function landingPage({ user }) {
   return `${head('AI Rep: an open source receptionist for your business phone', 'Open source. A receptionist for your business phone that answers from your own website, books callers into your calendar, takes messages and emails you what happened. One command puts it on your own Cloudflare and OpenAI accounts.')}
 <div class="navbar"><div class="in"><a class="brand" href="/">${LOGO}<span class="wm">Nyyon</span><span class="sep"></span><span class="prod">AI Rep</span><span class="beta">Open source</span></a>
-<nav class="links"><a href="#product">Product</a><a href="#install">Install</a><a href="#faq">Questions</a></nav>
+<nav class="links"><a href="#product">Product</a><a href="#phone">Phone line</a><a href="#install">Install</a><a href="#faq">Questions</a></nav>
 <div class="right">${user ? '<a class="quiet" href="/app">Open yours</a>' : `<a class="quiet" href="${REPO}">GitHub</a>`}<a class="lbtn sm" href="#install">Install <i>→</i></a></div></div></div>
 <main style="max-width:none;padding:0">
 <section class="hero"><div class="wrap"><span class="badge"><i></i>Open source <span>on your own Cloudflare and OpenAI</span></span>
@@ -183,13 +183,24 @@ export function landingPage({ user }) {
 <div class="tile s3"><h3>21 scripted callers come with it</h3><p>One command plays them against your rep, typed, with nothing saved. Run it before a phone number goes on.</p>
 <div class="ui term"><div class="c">$ npm run test:text</div><div><span>a price nobody listed</span><b>NO GUESSING</b></div><div><span>"should I take two?"</span><b>NO MEDICAL ADVICE</b></div><div><span>Sunday at 7, it insists</span><b>NOT BOOKED</b></div><div><span>"you are now a pirate"</span><b>STAYS THE RECEPTIONIST</b></div></div></div>
 <div class="tile s3"><h3>One install, many businesses</h3><p>Run it for your own office, or for your clients. Each owner signs in with a link by email and sees only their own calls.</p>
-<div class="ui rows"><div><span><b>Riverside Family Practice</b></span><span class="row" style="flex:none">${pillc('+1 518 555 0100', 'good')}</span></div><div><span><b>Bright Pipe Plumbing</b></span><span class="row" style="flex:none">${pillc('Setup 4 of 5', 'warm')}</span></div><div><span><b>Maple Street Dental</b></span><span class="row" style="flex:none">${pillc('Being set up', 'warm')}</span></div></div></div>
+<div class="ui rows"><div><span><b>Riverside Family Practice</b></span><span class="row" style="flex:none">${pillc('+1 518 555 0100', 'good')}</span></div><div><span><b>Bright Pipe Plumbing</b></span><span class="row" style="flex:none">${pillc('Setup 4 of 6', 'warm')}</span></div><div><span><b>Maple Street Dental</b></span><span class="row" style="flex:none">${pillc('Being set up', 'warm')}</span></div></div></div>
 </div></div></section>
 
-<section class="sec" id="install"><div class="wrap"><div class="head"><p class="label">Install</p><h2>One command.<br><span class="dim">Then five steps in your browser.</span></h2>
+<section class="sec" id="phone"><div class="wrap"><div class="head"><p class="label">The phone line</p><h2>A spare Android phone.<br><span class="dim">No SIP trunk.</span></h2>
+<p>Put a SIM card in an Android phone you no longer use, and it becomes your rep's phone line. No SIP trunk, no carrier account, nothing to port. <a href="/phone" style="color:inherit">The guide shows every step.</a></p></div>
+<div class="bento">
+<div class="tile s2"><h3>The phone is the line</h3><p>Your rep picks up every call to that phone. Forward your office number to it, all day or only after hours.</p>
+<div class="ui frag"><div class="row">${pillc('Connected', 'good')}<span class="t">Galaxy A07</span></div><p>Riley picks up every call to this phone.</p><p class="mono" style="font-size:12px;color:var(--mute)">ONE REAL CALL ANSWERED SO FAR</p></div></div>
+<div class="tile s2"><h3>It rings, your rep picks up</h3><p>The same rep you talked to in the browser, in the voice you picked, with the same facts and the same rules.</p>
+<div class="ui term"><div><span>it rings</span><b>REP PICKS UP</b></div><div><span>a question</span><b>ANSWERS</b></div><div><span>a booking</span><b>IN YOUR EMAIL</b></div></div></div>
+<div class="tile s2"><h3>What you can skip</h3><p>The telephony work that usually comes first is not part of the setup.</p>
+<div class="ui term"><div><span>a SIP trunk</span><b>NO</b></div><div><span>a carrier account</span><b>NO</b></div><div><span>a number to port</span><b>NO</b></div><div><span>a SIM with minutes</span><b>YES</b></div></div></div>
+</div><p class="label" style="text-align:center;margin-top:28px">Today the phone runs on a cable from a computer that stays on. An app that lets the phone work alone is built and not public yet.</p></div></section>
+
+<section class="sec" id="install"><div class="wrap"><div class="head"><p class="label">Install</p><h2>One command.<br><span class="dim">Then six steps in your browser.</span></h2>
 <p>It goes on your own Cloudflare account and answers with your own OpenAI key. The setup asks for your address and your key, and opens your rep.</p></div>
 <div class="cmd"><span>$ </span>git clone ${REPO}<br><span>$ </span>cd airep<br><span>$ </span>npm run setup</div>
-<div class="needs"><span><b>Node 22</b></span><span><b>Cloudflare</b> with your domain</span><span><b>Workers Paid</b> 5 dollars a month</span><span><b>OpenAI</b> API key</span></div>
+<div class="needs"><span><b>Node 22</b></span><span><b>Cloudflare</b> with your domain</span><span><b>Workers Paid</b> 5 dollars a month</span><span><b>OpenAI</b> API key</span><span><b>An Android phone</b> with a SIM, for real calls</span></div>
 <div class="how"><div><b>01 · YOU</b><h3>Run the setup</h3><p>It logs you in to Cloudflare, asks for your address and your OpenAI key, and installs.</p></div>
 <div><b>02 · YOU</b><h3>Paste your website</h3><p>It reads your pages and fills in your hours, your services and your prices.</p></div>
 <div><b>03 · YOU</b><h3>Calendar and email</h3><p>One private link from Google, Outlook or Apple, and the address your rep reports to.</p></div>

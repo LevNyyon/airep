@@ -216,7 +216,7 @@ const V = {
     <div class="btns"><span>Cancel</span><span data-k="allow">Allow</span></div></div></div>`,
   ringing: () => `<div class="call"><div class="st">Incoming call</div><div class="face">?</div><div class="who">202 555 0142</div><div class="st">Mobile</div>
     <div class="rnd"><s style="background:#e2574c"></s><s style="background:#22A06B"></s></div></div>`,
-  incall: () => `<div class="call"><div class="st" id="tmr">00:00</div><div class="face">?</div><div class="who">202 555 0142</div><div class="pill">Answered by your rep</div>
+  incall: () => `<div class="call"><div class="st" id="tmr">00:00</div><div class="face">?</div><div class="who">202 555 0142</div><div class="pill">${ENVOY ? 'Envoy is talking' : 'Answered by your rep'}</div>
     <div class="bars"><i></i><i></i><i></i><i></i><i></i></div><div class="rnd"><s style="background:#e2574c"></s></div></div>`,
   lock: () => `<div class="lock"><b>9:41</b><span>Charging over USB</span><div class="pill">Line ready for calls</div></div>`,
 };
@@ -341,9 +341,8 @@ const scenes = {
     await d.wait(3200);
   },
   async call(d) {
-    await d.show(V.ringing(), 'Call the phone from another phone. It rings.');
-    await d.wait(2400);
-    await d.show(V.incall(), 'Nobody touches it: your rep answers and talks');
+    if (!ENVOY) { await d.show(V.ringing(), 'Call the phone from another phone. It rings.'); await d.wait(2400); }
+    await d.show(V.incall(), ENVOY ? 'Nobody touches it: the phone dials and Envoy talks' : 'Nobody touches it: your rep answers and talks');
     for (let s = 1; s <= 6; s++) { d.timer(s); await d.wait(1000); }
   },
   async keep(d) { await d.show(V.lock(), 'Leave it plugged in. The line is ready.'); await d.wait(4000); },
@@ -359,9 +358,17 @@ const cmd = text => `<div class="cmd"><code>${text}</code><button type="button" 
 const numbered = lines => lines.map((l, i) => `${i + 1}. ${l}`).join('\n');
 const assistant = `Open the AI assistant you use on this computer, one that can run commands, such as Claude Code. Start it in your ${P.name} folder and give it this:`;
 
+const callPrompt = `Have Envoy make one call through my Android phone. The phone is plugged into this computer by USB.\n\n` + numbered([
+  'Ask me for the address of the errand. I copy it from the page of the errand in Envoy.',
+  'Tell me the number that errand calls and wait for my yes: this places a real call.',
+  'Go to the "phone" folder inside my Envoy folder (the folder that holds wrangler.json).',
+  'Run: node bridge.mjs <the address I gave you>   and leave it running until it ends by itself.',
+  'While it runs, show me the lines of the call as they come. If Envoy asks me a question, tell me to answer it on the page of the errand.',
+]) + `\n\nWhen it ends, tell me what the call brought back. Change nothing else on this computer.`;
+
 const checkPrompt = `Connect my Android phone as the phone line of ${P.name}. The phone is plugged into this computer by USB.\n\n` + numbered([
   `Go to the "phone" folder inside my ${P.name} folder (the folder that holds wrangler.json).`,
-  ...(ENVOY ? [] : ['Run: npm install   (only needed the first time)']),
+  'Run: npm install   (only needed the first time)',
   'Run: npm run connect',
   'If it says the phone tools (adb) are missing, tell me, install them (on a Mac: brew install android-platform-tools) and run the check again.',
   'If it says to look at the phone, tell me to tick "Always allow from this computer" and tap "Allow" on the phone, then wait for it to go on.',
@@ -422,7 +429,7 @@ const steps = [
         'Tick <b>Always allow from this computer</b>, then tap <b>Allow</b>.'],
       see: 'Your assistant tells you: <b>The phone is ready to be your line.</b>' },
     acts: [`On the computer, open <b>Terminal</b> in your ${P.name} folder and go into its phone folder.` + cmd('cd phone'),
-      ...(ENVOY ? [] : ['The first time only, fetch what it needs.' + cmd('npm install')]),
+      'The first time only, fetch what it needs.' + cmd('npm install'),
       'Run the check.' + cmd('npm run connect'),
       'Look at the phone. It asks <b>Allow USB debugging?</b> and shows a long code.',
       'Tick <b>Always allow from this computer</b>, then tap <b>Allow</b>.'],
@@ -450,9 +457,22 @@ const steps = [
     ticks: ['<b>The cable stays plugged in.</b>', '<b>The computer stays on</b> and is set to never go to sleep.',
       '<b>The line keeps running.</b> The window it was started in stays open. If it was closed, or the computer restarted, start the line again the same way.'],
     note: 'If the phone was unplugged for more than a week, it asks <b>Allow USB debugging?</b> again. Tap <b>Allow</b>. If anything else stops working, run the check from step 7 again: it names the part that is wrong. One limit today: the line answers up to 30 calls a day for a business, test calls in the browser included. Past that it picks up and hangs up until the next day.' },
-  ENVOY && { key: 'keep', where: 'Where this stands', title: 'Envoy on this line', ok: 'Understood, finish', cable: true,
-    why: 'The phone is ready. The part that lets Envoy dial its calls through it is still being built.',
-    note: 'Until that part is here, Envoy dials through a SIP trunk, as its Setup page describes. Nothing more needs to change on the phone: leave USB debugging on. The same phone already works today as a line for AI Rep, which answers calls on it.' },
+  ENVOY && { key: 'call', where: 'On the computer', title: 'Let Envoy make a call', ok: 'Envoy made the call', cable: true,
+    why: 'One command makes one call: the phone dials the number of an errand, Envoy talks, and what it brings back lands on the errand.',
+    ai: { intro: 'In the same conversation with your AI assistant, give it this:', prompt: callPrompt,
+      acts: ['In Envoy, open the errand you want called and copy the address of its page.',
+        'Give the address to your assistant, and say yes when it shows you the number.',
+        'The phone dials by itself. Follow the call word for word on the page of the errand, and answer there if Envoy asks you something.'],
+      see: 'The phone dials by itself and hangs up by itself. The errand then shows what Envoy brought back.' },
+    acts: ['In Envoy, open the errand you want called and copy the address of its page.',
+      'In the same Terminal window, start the call with that address. This is a real call to the number of the errand.' + cmd('node bridge.mjs the-address-you-copied'),
+      'Follow the call word for word on the page of the errand, and answer there if Envoy asks you something.',
+      'It hangs up by itself when Envoy is finished. To end it sooner, press <b>Ctrl C</b>.'],
+    see: 'Terminal shows the call line by line, and at the end where to read what it brought back.',
+    note: 'This part is new. Make the first call to your own mobile, with an errand that says so: you hear how Envoy sounds before it calls anybody else. While a call is on, the cable stays in and the computer stays awake.',
+    help: [['It asks which errand', 'Give it the address of the page of the errand, copied from the browser.'],
+      ['It says Envoy is already on a call for this errand', 'An earlier call of this errand has not ended yet. Look at the page of the errand, and try again when that call is over.'],
+      ['The other side does not react when Envoy presses a key', 'Envoy presses keys as tones inside the call. Some lines want longer tones: put <b>TONE_MS=300</b> in front of the command and call again.']] },
 ].filter(Boolean);
 
 // ---------- the left side ----------
@@ -475,8 +495,8 @@ function render() {
   dots.innerHTML = steps.map((s, i) => `<li><button type="button" data-go="${i}" class="${i < n ? 'done' : i === n ? 'now' : ''}" aria-label="Step ${i + 1}: ${s.title}"${i === n ? ' aria-current="step"' : ''}>${i < n ? '✓' : i + 1}</button></li>`).join('');
   $('#where').textContent = n >= last ? 'Connected' : `Step ${n + 1} of ${last}`;
   if (n >= last) {
-    card.innerHTML = `<p class="micro">Done</p><h1>${ENVOY ? 'This phone is ready to be a phone line' : 'This phone is now your phone line'}</h1>
-      <p class="lead">${ENVOY ? 'Envoy will dial through it as soon as that part is built. Nothing else on the phone needs to change.'
+    card.innerHTML = `<p class="micro">Done</p><h1>This phone is now your phone line</h1>
+      <p class="lead">${ENVOY ? 'Envoy dials an errand through it whenever you start a call from this computer. For that the cable is in and the computer is on.'
         : 'Your rep answers every call to it, for as long as the cable is in, the computer is on and the line is running.'}</p>
       <div class="see"><p class="micro">If it ever stops</p><p>Run the check from step 7 again. It looks at the phone and names the part that is wrong.</p></div>
       <div class="go"><button class="btn" type="button" data-go="0">Go through the steps again</button></div>`;

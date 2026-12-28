@@ -49,3 +49,12 @@ console.log('check: calendar reader, slots and time zones ok');
   assert.ok(!safeUrl('https://localhost/x') && !safeUrl('https://192.168.1.1/x') && safeUrl('https://hooks.zapier.com/x'), 'only public https');
   console.log('check: connected actions ok');
 }
+
+{ // QR codes: these two were read back by a real QR reader (macOS) when they were written; the fingerprints keep them so
+  const { qr, qrSvg } = await import('../src/lib/qr.js'); const { createHash } = await import('node:crypto');
+  const print = (t) => { const m = qr(t); return `${m.length} ${createHash('sha256').update(m.map((r) => r.join('')).join('\n')).digest('hex').slice(0, 16)}`; };
+  assert.equal(print('HELLO'), '21 d51e6b3d78d8b096');
+  assert.equal(print(`https://rep.example.com/phone/link#${encodeURIComponent(`https://rep.example.com/api/b/a1b2c3d4e5f6#${'0123456789abcdef'.repeat(4)}`)}`), '49 cf2a02eacb61481a');
+  assert.throws(() => qr('x'.repeat(272)), 'a text that does not fit says so'); assert.ok(qrSvg('HELLO').startsWith('<svg'));
+  console.log('check: QR codes ok');
+}

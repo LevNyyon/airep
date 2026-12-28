@@ -1,10 +1,13 @@
 // The phone's calls, answered by AI Rep: the helper's sound on one side, a live voice session on the other.
 // Does what Rep's browser page does (src/pages/try.js), with the call where the microphone was.
-//   node bridge.mjs                 answer every incoming call (practice: nothing saved or emailed)
+//   node bridge.mjs --code '<code>' answer every incoming call of the business that code is for (practice: nothing
+//                                   saved or emailed). The code comes from AI Rep's Phone line page, "Connect a phone". It is kept in
+//                                   .line-code next to this file, so the next start needs no code.
+//   node bridge.mjs                 the same with the kept code. With none kept: the install in the folder above, by its key
 //   node bridge.mjs --real          the same, for real
-//   node bridge.mjs <business id>   when this AI Rep has several businesses
+//   node bridge.mjs <business id>   by the install's key, when this AI Rep has several businesses
 //   node bridge.mjs --dial <number> call that number and let the rep talk
-import { readFileSync, mkdirSync, appendFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, mkdirSync, appendFileSync } from 'node:fs';
 import { join } from 'node:path';
 import wrtc from '@roamhq/wrtc';
 import * as phone from './phone.mjs';
@@ -13,22 +16,40 @@ const { RTCPeerConnection, nonstandard: { RTCAudioSource, RTCAudioSink } } = wrt
 const args = process.argv.slice(2);
 const real = args.includes('--real');
 const dialTo = args.includes('--dial') ? args[args.indexOf('--dial') + 1] : null;
-let biz = args.find(a => !a.startsWith('--') && a !== dialTo);
+const given = args.includes('--code') ? String(args[args.indexOf('--code') + 1] || '').trim() : '';
+let biz = args.find(a => !a.startsWith('--') && a !== dialTo && a !== given);
 
-// The install this folder sits in: its address from deploy.json, its key from .key (never printed).
+// A line code: one business's doors, then # and the secret that opens them and nothing else (never printed).
+const KEPT = join(import.meta.dirname, '.line-code');
+const code = given || (existsSync(KEPT) ? readFileSync(KEPT, 'utf8').trim() : '');
+if (code && !/^https?:\/\/[^#\s]+\/api\/b\/[\w-]+#\w+$/.test(code)) { console.error('That is not a line code. Copy the whole code from AI Rep\'s Phone line page, "Connect a phone", and put it in quotes.'); process.exit(1); }
+if (given) writeFileSync(KEPT, given + '\n', { mode: 0o600 });
+
+// With no code: the install this folder sits in, its address from deploy.json, its key from .key (never printed).
 const read = file => { try { return JSON.parse(readFileSync(join(import.meta.dirname, '..', file), 'utf8')); } catch { return {}; } };
 const address = read('deploy.json').routes?.[0]?.pattern;
 const BASE = process.env.AIREP_URL || (address ? `https://${address}` : '');
 const KEY = read('.key').KEY;
-if (!BASE || !KEY) { console.error('AI Rep is not installed from this folder yet. Run "npm run setup" in the folder above, then come back.'); process.exit(1); }
-const headers = { 'x-airep-key': KEY };
+if (!code && (!BASE || !KEY)) { console.error('Give this a line code: node bridge.mjs --code \'<the code from AI Rep, Phone line, "Connect a phone">\''); process.exit(1); }
+const headers = code ? { 'x-airep-line': code.slice(code.indexOf('#') + 1) } : { 'x-airep-key': KEY };
+const doors = () => code ? code.slice(0, code.indexOf('#')) : `${BASE}/api/b/${biz}`;
 const LOGS = join(import.meta.dirname, 'logs');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-const post = (path, body, raw) => fetch(`${BASE}/api/b/${biz}${path}`, {
-  method: 'POST', headers: { ...headers, 'content-type': raw ? 'application/sdp' : 'application/json' },
+const post = (path, body, raw, more = {}) => fetch(doors() + path, {
+  method: 'POST', headers: { ...headers, ...more, 'content-type': raw ? 'application/sdp' : 'application/json' },
   body: raw ? body : JSON.stringify(body), signal: AbortSignal.timeout(20000),
 });
+
+// With a line code: tell AI Rep the phone is here (its Phone line page shows that) and get the greeting back.
+let me = null;
+async function hello() {
+  me ||= await phone.about();
+  const r = await post('/line/hello', { ...me, mode: real ? 'real' : 'practice' });
+  if (r.status === 401) { console.error('AI Rep no longer takes this line code. Make a new one on its Phone line page, "Connect a phone", and start again with --code.'); process.exit(1); }
+  if (!r.ok) throw new Error(`AI Rep did not answer: ${r.status}`);
+  return (await r.json()).greeting;
+}
 
 // ponytail: the greeting is read off the Try it page; ask the rep session for a door and use that.
 async function greeting() {
@@ -39,7 +60,7 @@ async function greeting() {
 }
 
 // One call that is already connected, from hello to hang up.
-async function talk(say, log) {
+async function talk(say, log, number = '') {
   const helper = await phone.sound();
   const pc = new RTCPeerConnection();
   const pickedUp = Date.now();
@@ -117,7 +138,7 @@ async function talk(say, log) {
     pc.onconnectionstatechange = () => ['failed', 'disconnected', 'closed'].includes(pc.connectionState) && over('the voice link dropped');
 
     await pc.setLocalDescription(await pc.createOffer());
-    const r = await post(`/voice/session${real ? '' : '?dry=1'}`, pc.localDescription.sdp, true);
+    const r = await post(`/voice/session${real ? '' : '?dry=1'}`, pc.localDescription.sdp, true, code && number ? { 'x-caller': number } : {});
     if (!r.ok) throw new Error(`Rep refused the call: ${r.status} ${(await r.text()).slice(0, 200)}`);
     callId = r.headers.get('x-call-id');
     await pc.setRemoteDescription({ type: 'answer', sdp: await r.text() });
@@ -149,7 +170,7 @@ function logger() {
 
 // No id given: the one business of this install, the test suite's demo businesses aside.
 // ponytail: the list is read off the /app page; ask the rep session for a door and use that.
-if (!biz) {
+if (!biz && !code) {
   const r = await fetch(`${BASE}/app`, { headers }), page = await r.text();
   const all = [...page.matchAll(/href="\/b\/([\w-]+)[^"]*"[\s\S]*?<span class="t">([^<]*)</g)].map(m => ({ id: m[1], name: m[2] }));
   const mine = all.filter(b => !b.id.startsWith('demo-'));
@@ -161,14 +182,15 @@ if (!biz) {
   }
 }
 
-const say = await greeting();
+const say = code ? await hello() : await greeting();
+if (code) setInterval(() => hello().catch(() => {}), 60000); // the Phone line page shows "Connected" while these keep coming
 if (dialTo) {
   await phone.dial(dialTo);
   await phone.until(['active'], 45);
   await talk(say, logger());
   process.exit(0);
 }
-console.log(`waiting for calls (${biz}, ${real ? 'REAL' : 'practice'})`);
+console.log(`waiting for calls (${code ? doors().split('/').pop() : biz}, ${real ? 'REAL' : 'practice'})`);
 for (let down = false; ;) {
   try {
     const now = await phone.call();
@@ -180,7 +202,7 @@ for (let down = false; ;) {
       await phone.answer();
       await phone.until(['active'], 10);
       log('timing', `picked up ${Date.now() - rang} ms after the ring was seen`);
-      await talk(say, log);
+      await talk(say, log, now.number);
     }
   } catch (e) {
     if (!down) console.log('problem: ' + e.message);

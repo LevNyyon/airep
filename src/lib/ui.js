@@ -8,7 +8,7 @@ const MARK = 'M33,0 L64,0 L64,66 L33,50 L33,0 Z M0,4 L31,20 L31,70 L0,70 L0,4 Z'
 export const LOGO = `<svg class="nlogo" viewBox="0 0 64 70" aria-hidden="true"><path fill="currentColor" d="${MARK}"/></svg>`;
 export const FAVICON = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="-8 -5 80 80"><path fill="#0A0A0A" d="${MARK}"/></svg>`)}`;
 
-// the app's own tab icon: a plain ink dot (the Nyyon mark above is for our site's landing page only)
+// the app's own tab icon: a plain ink dot. The Nyyon mark sits beside "AI Rep" in the app's header and on the landing page
 export const ICON = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><circle cx="16" cy="16" r="11" fill="#0A0A0A"/></svg>')}`;
 
 export const CSS = `:root{--paper:#FAFAF9;--ink:#0A0A0A;--line:#E7E5E4;--mute:#78716C;--card:#FFFFFF;--grid:10,10,10;--glass:rgba(250,250,249,.75);
@@ -19,15 +19,20 @@ export const CSS = `:root{--paper:#FAFAF9;--ink:#0A0A0A;--line:#E7E5E4;--mute:#7
 body{margin:0;font-family:'Inter',system-ui,sans-serif;font-size:15px;line-height:1.55;background-color:var(--paper);color:var(--ink);-webkit-font-smoothing:antialiased;
 background-image:linear-gradient(to right,rgba(var(--grid),.04) 1px,transparent 1px),linear-gradient(to bottom,rgba(var(--grid),.04) 1px,transparent 1px);background-size:56px 56px}
 a{color:var(--ink)}:focus-visible{outline:1.5px solid var(--ink);outline-offset:2px;border-radius:4px}
-.micro,.sech,.pill,.nav,.num,.steps{font-family:'JetBrains Mono',ui-monospace,monospace}
+.micro,.sech,.pill,.num{font-family:'JetBrains Mono',ui-monospace,monospace}
 .micro{font-size:10px;text-transform:uppercase;letter-spacing:.08em;color:var(--mute)}
 .top{border-bottom:1px solid var(--line);background:var(--glass);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);position:sticky;top:0;z-index:5}
-.top .in{max-width:960px;min-height:56px;margin:0 auto;padding:0 16px;display:flex;align-items:center;justify-content:space-between;gap:20px}
+.top .in{max-width:960px;min-height:56px;margin:0 auto;padding:0 16px;display:flex;align-items:center;flex-wrap:wrap;gap:6px 16px}
 .brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--ink);flex:none}.nlogo{width:18px;height:20px;flex:none}
 .wm{font-weight:600;font-size:14px;letter-spacing:.06em;line-height:1.1}.wm span{font-weight:400;color:var(--mute);letter-spacing:0}
-.who{font-size:13px;color:var(--mute);flex:none}.who a{color:var(--mute)}
-.nav{display:flex;gap:20px;overflow-x:auto;scrollbar-width:none;flex:1;font-size:10px;text-transform:uppercase;letter-spacing:.14em}.nav::-webkit-scrollbar{display:none}
-.nav a{color:var(--mute);text-decoration:none;white-space:nowrap;padding:6px 0;border-bottom:1px solid transparent}.nav a:hover,.nav a.on{color:var(--ink)}.nav a.on{border-color:var(--ink)}
+.who{font-size:13px;color:var(--mute);flex:none;margin-left:auto}.who a{color:var(--mute)}
+.nav{display:flex;flex-wrap:wrap;gap:2px;flex:1;font-size:14px}
+.nav a{color:var(--mute);text-decoration:none;white-space:nowrap;padding:7px 10px;border-radius:8px;font-weight:500;max-width:16ch;overflow:hidden;text-overflow:ellipsis}.nav a:hover{color:var(--ink)}.nav a.on{color:var(--ink);background:rgba(var(--grid),.07)}
+.bizname,.sw>summary{font-size:14px;font-weight:600;max-width:22ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sw{position:relative}.sw>summary{list-style:none;cursor:pointer;padding:5px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card)}.sw>summary::-webkit-details-marker{display:none}.sw>summary::after{content:'\\25BE';margin-left:6px;color:var(--mute)}
+.sw .menu{position:absolute;top:calc(100% + 6px);left:0;min-width:220px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px;box-shadow:0 8px 24px rgba(0,0,0,.1);z-index:6}
+.sw .menu a{display:block;padding:8px 10px;border-radius:6px;text-decoration:none;font-size:14px}.sw .menu a:hover{background:var(--paper)}.sw .menu a.all{color:var(--mute);font-size:13px}
+.ph{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mute);text-decoration:none;white-space:nowrap;flex:none}.ph svg{width:14px;height:14px}.ph.good{color:var(--greentext)}.ph.warm{color:var(--amber)}
 main{max-width:960px;margin:0 auto;padding:36px 16px 80px}main.narrow{max-width:640px}
 h1{font-size:28px;line-height:1.2;font-weight:600;letter-spacing:-.02em;margin:0 0 6px;text-wrap:balance}
 h2{font-size:17px;font-weight:600;letter-spacing:-.01em;margin:0 0 4px}
@@ -51,8 +56,8 @@ select{font:inherit;font-size:15px;padding:10px 12px;border-radius:8px;border:1p
 code{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:.88em;background:var(--card);border:1px solid var(--line);border-radius:5px;padding:1px 5px}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:20px 0 8px}
 .stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}.stat b{display:block;font:500 24px/1.2 'JetBrains Mono',ui-monospace,monospace;margin-top:2px}
-.steps{display:flex;gap:6px;margin:0 0 28px;font-size:10px;text-transform:uppercase;letter-spacing:.1em;flex-wrap:wrap}
-.steps a,.steps span{display:flex;align-items:center;gap:7px;padding:6px 11px;border:1px solid var(--line);border-radius:999px;color:var(--mute);text-decoration:none;background:var(--card)}
+.steps{display:flex;gap:6px;margin:0 0 28px;font-size:13px;font-weight:500;flex-wrap:wrap}
+.steps a,.steps span{display:flex;align-items:center;gap:7px;padding:6px 14px;border:1px solid var(--line);border-radius:999px;color:var(--mute);text-decoration:none;background:var(--card)}
 .steps .on{color:var(--paper);background:var(--ink);border-color:var(--ink)}.steps .done{color:var(--ink)}.steps i{font-style:normal;opacity:.6}
 .hours{display:grid;grid-template-columns:auto auto 1fr;gap:8px 14px;align-items:center;font-size:14px}.hours label{margin:0}
 details.item{background:var(--card);border:1px solid var(--line);border-radius:10px;margin:0 0 8px}details.item>summary{padding:12px 16px;cursor:pointer;list-style:none;display:flex;gap:10px;align-items:center;justify-content:space-between}
@@ -80,14 +85,35 @@ details.how{margin:8px 0;font-size:14px}details.how summary{cursor:pointer;font-
 details.fx{border-top:1px solid var(--line);padding:9px 0}details.fx:first-child{border-top:0}details.fx>summary{cursor:pointer;list-style:none;display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px}details.fx>summary::-webkit-details-marker{display:none}
 .fxt{font-weight:500;flex:1;min-width:130px}.fxw{font:400 11px 'JetBrains Mono',ui-monospace,monospace;color:var(--mute)}details.fx .in{padding:8px 0 2px}details.fx .kv{font-size:13px;margin:4px 0 10px;grid-template-columns:minmax(64px,auto) 1fr}
 @media (max-width:860px){.trywrap{display:block}.trail{position:static;max-height:none}.two{grid-template-columns:1fr}}
-@media (max-width:560px){h1{font-size:23px}.msg{max-width:92%}}`;
+@media (max-width:760px){.top .in{gap:6px 10px}.bizname,.sw>summary{max-width:13ch}.nav{order:5;flex:0 0 100%;justify-content:space-between;margin:0 -6px 6px;font-size:13px}.nav a{padding:7px 6px}.who .mail{display:none}}
+@media (max-width:560px){h1{font-size:23px}.msg{max-width:92%}.wm{display:none}}`;
 
-// user: { email, operator } or null. biz: the business whose pages these are (adds its nav). on: which nav item is lit.
+// The Android phone as the line, as the business's row has it: is there a code, and what the phone last said about itself.
+// Connected means heard from in the last three minutes (the phone says hello every minute).
+export const lineState = (biz) => {
+  let d = {}; try { d = JSON.parse(biz.line_device || '{}'); } catch { /* nothing yet */ }
+  const seen = biz.line_seen_at || '';
+  return { code: Boolean(biz.line_code), connected: Boolean(biz.line_code && seen && Date.now() - Date.parse(seen) < 180000), device: d.device || '', android: d.android || '', mode: d.mode || '', seen_at: seen };
+};
+const HANDSET = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>';
+
+// The header of a business's pages: its name (the switch to another business only for somebody who has several), the menu in the
+// order an owner works (the calls, the rep, what it knows, what it can do, the settings), and whether the phone line answers.
+// user: { email, operator, list } or null; list is the businesses they may open. biz adds the menu. on: the menu item that is lit.
 export function shell({ title, user, biz, on = '', body, script = '', narrow = false }) {
-  const nav = biz ? [['', 'Overview'], ['/knowledge', 'Knowledge'], ['/actions', 'Actions'], ['/try', 'Try it'], ['/setup', 'Setup']].map(([p, l]) => `<a href="/b/${biz.id}${p}"${on === l ? ' class="on"' : ''}>${l}</a>`).join('') : '';
+  const home = biz ? `/b/${biz.id}` : '/app';
+  const nav = biz ? [['Calls', '', 'Calls'], ['Rep', '/try', biz.rep_name || 'Your rep'], ['Knowledge', '/knowledge', 'Knowledge'], ['Actions', '/actions', 'Actions'], ['Settings', '/setup', 'Settings']]
+    .map(([k, p, l]) => `<a href="${home}${p}"${on === k ? ' class="on" aria-current="page"' : ''}>${esc(l)}</a>`).join('') : '';
+  const others = biz ? ((user && user.list) || []).filter((b) => b.id !== biz.id) : [], name = biz ? esc(biz.name || 'New business') : '';
+  const sw = !biz ? '' : others.length
+    ? `<details class="sw"><summary title="Switch business">${name}</summary><div class="menu">${others.map((b) => `<a href="/b/${b.id}${b.step <= 5 ? `/setup?step=${b.step}` : ''}">${esc(b.name || 'New business')}</a>`).join('')}<a class="all" href="/app/all">All businesses</a></div></details>`
+    : `<span class="bizname">${name}</span>`;
+  const s = biz ? lineState(biz) : null;
+  const ph = !biz ? '' : s.connected ? ['good', 'Answering', `${s.device || 'The phone'} picks up${s.mode === 'real' ? '' : ', in practice'}`] : biz.line_status === 'live' ? ['good', 'Answering', biz.line_number]
+    : s.code ? ['warm', 'Not answering', 'The phone was not heard from in the last minutes'] : biz.line_status === 'requested' ? ['warm', 'Line requested', ''] : ['', 'No phone line', 'Connect a phone'];
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} · AI Rep</title>
 <link rel="icon" href="${ICON}">${FONTS}<style>${CSS}</style></head><body>
-<header class="top"><div class="in"><a class="brand" href="/app"><span class="wm">AI Rep</span></a><nav class="nav">${nav}</nav>
-<span class="who">${user ? `${esc(user.email || 'Owner')} · <a href="/out">Sign out</a>` : ''}</span></div></header>
-<main${narrow ? ' class="narrow"' : ''}>${body}</main>${script ? `<script>${script}</script>` : ''}</body></html>`;
+<header class="top"><div class="in"><a class="brand" href="${home}">${LOGO}<span class="wm">AI Rep</span></a>${sw}<nav class="nav">${nav}</nav>
+${ph ? `<a class="ph ${ph[0]}" href="${home}/setup?step=6" title="${esc(ph[2])}">${HANDSET}${ph[1]}</a>` : ''}<span class="who">${user ? `<span class="mail">${esc(user.email || 'Owner')} · </span><a href="/out">Sign out</a>` : ''}</span></div></header>
+<main${narrow ? ' class="narrow"' : ''}>${body}</main>${sw ? "<script>document.addEventListener('click',function(e){var d=document.querySelector('details.sw[open]');if(d&&!d.contains(e.target))d.open=false})</script>" : ''}${script ? `<script>${script}</script>` : ''}</body></html>`;
 }

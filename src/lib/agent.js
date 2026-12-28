@@ -46,7 +46,7 @@ export const VOICES = ['aabha', 'alloy', 'ash', 'bailin', 'ballad', 'beacon', 'b
 export const EVENTS = {
   message_taken: { title: 'A message or a request was taken', fields: { kind: 'message, appointment_request or appointment_change', name: "the caller's name", phone: 'their phone number', message: 'the whole message', urgent: 'true or false' } },
   appointment_booked: { title: 'An appointment was booked', fields: { name: "the caller's name", phone: 'their phone number', reason: 'what it is for', when: 'the time in words', start: 'the start, ISO 8601', end: 'the end, ISO 8601' } },
-  call_ended: { title: 'A call ended', fields: { caller: "the caller's number, when known", channel: 'phone or web', outcome: 'booked, message, request, transfer, or empty', transcript: 'the whole call, word for word' } },
+  call_ended: { title: 'A call ended', fields: { caller: "the caller's number, when known", channel: 'phone, line (a phone of your own) or web', outcome: 'booked, message, request, transfer, or empty', transcript: 'the whole call, word for word' } },
 };
 export const PRODUCT = { name: 'AI Rep', agent: 'receptionist', what: 'an AI receptionist that answers the phone of a business',
   builtins: [
@@ -245,6 +245,8 @@ const RUN = {
   async request_human(env, ctx) {
     const { biz } = ctx; const open = isOpen(biz.hours, biz.tz, ctx.now);
     if (open && biz.phone) {
+      // ponytail: an Android phone line cannot hand a call over yet, so it never says it does. When the phone can, drop this line
+      if (ctx.channel === 'line') return { transfer: false, say: 'I cannot put you through from this line. I can take a message and the team will call you right back.' };
       if (!ctx.dry) await outcome(env, ctx, 'transfer');
       return { transfer: true, say: 'One moment, I am connecting you to the team.', ...(ctx.channel === 'phone' ? {} : { practice: 'On a phone call the line now goes to the office number.' }) };
     }
@@ -280,7 +282,7 @@ export async function callEnded(env, ctx, { summary = false } = {}) {
   if (!call || !turns.length) return;
   const did = { booked: 'an appointment was booked', message: 'a message was taken', request: 'a request was taken', transfer: 'transferred to the office' }[call.outcome] || 'answered';
   const transcript = turns.map((t) => `${t.role === 'caller' ? 'Caller' : biz.rep_name}: ${t.text}`).join('\n').slice(0, 6000);
-  const mail = ownerMail(env, biz, { subject: `Call from ${call.caller || 'a hidden number'}: ${did}`, label: call.channel === 'phone' ? 'Phone call' : 'Call', heading: `${call.caller || 'A caller'}: ${did}`, paras: [transcript] });
+  const mail = ownerMail(env, biz, { subject: `Call from ${call.caller || 'a hidden number'}: ${did}`, label: ['phone', 'line'].includes(call.channel) ? 'Phone call' : 'Call', heading: `${call.caller || 'A caller'}: ${did}`, paras: [transcript] });
   if (summary && biz.notify_every_call) await tell(env, ctx, mail);
   await fire(env, ctx, 'call_ended', { caller: call.caller || '', channel: call.channel, outcome: call.outcome || '', transcript }, mail);
 }

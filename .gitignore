@@ -5,3 +5,6 @@ deploy.json
 .key
 private
 phone/logs
+phone/app/libs
+phone/app/out
+phone/.line-code

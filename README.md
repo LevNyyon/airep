@@ -64,7 +64,7 @@ npm run test:text
 21 scripted callers, typed, against two demo businesses (a medical practice with a calendar, a plumber without one), in practice mode:
 nothing is saved and nothing is emailed. It runs the same agent the voice uses, so run it after you change anything in
 `src/lib/agent.js`, and before you put a phone number on it. `-- --show` prints every conversation. The two demo businesses stay in your
-install: open their Try page and talk to them.
+install without showing in your app: open `/b/demo-clinic/try` or `/b/demo-plumber/try` on your address to talk to them.
 
 ## Actions, and your own systems
 
@@ -105,6 +105,10 @@ the line running. Not tried yet: Windows, Linux, other phones, the caller's numb
 30 spoken calls a day, browser tests and phone calls counted together; past that the line picks up and hangs up until the next day.
 `phone/helper/PhoneAudio.java` is the small program that runs on the phone through USB debugging; `helper/build.sh` rebuilds it.
 
+Setup's Phone line step gives the phone a line code ("Connect a phone"): one code per business, instead of the install key. It also
+names a Phone Line app that takes the code by pointing the phone at a square, with no cable. That app is not published yet: until it is,
+use the cable, behind "No app on the phone: use a cable" on that step. A line code has not carried a real call yet.
+
 ### A number from a phone carrier
 
 **This path is built the way OpenAI's SIP calls work, and had not yet answered a call on a live line when this was written.** Expect to
@@ -117,7 +121,7 @@ debug your first call, and tell us what you find.
    (`sip:<project id>@sip.api.openai.com;transport=tls`). The carrier has to keep the number that was dialed in the `To` header, or add it
    as an `X-AIRep-DID` header: that is how a call finds its business. Some carriers cannot send what OpenAI wants: then a small SIP relay
    sits in between.
-4. In the business's Setup, step 5, write the number and set it Live. Forward the office line to it, all day or only after hours.
+4. In the business's Setup, step 6 (Phone line), open "Use a number from a phone carrier instead", write the number and set it Live. Forward the office line to it, all day or only after hours.
 
 A transfer to a person is a SIP REFER to the office phone of the business (`TRANSFER_URI` in `deploy.json` changes its shape, for a relay).
 
