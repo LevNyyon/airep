@@ -23,7 +23,7 @@ export const trail = (env, bizId, callId, after = 0) => all(env, 'SELECT id, kin
 
 // An email a call causes. On the trail always; sent unless this is practice. why: a few words in front of the title ("Workflow. ").
 export async function email(env, ctx, mail, why = '') {
-  const shown = { to: mail.to, subject: mail.subject, text: [mail.heading, ...(mail.paras || [])].filter(Boolean).join('\n\n'), ...(mail.calendar ? { attachment: 'invite.ics' } : {}) };
+  const shown = { ...(mail.as ? { from: mail.as.email } : {}), to: mail.to, ...(mail.copy ? { copy_to: mail.copy } : {}), subject: mail.subject, ...(mail.result ? { result: true } : {}), text: [mail.heading, ...(mail.paras || [])].filter(Boolean).join('\n\n'), ...(mail.calendar ? { attachment: 'invite.ics' } : {}) };
   const title = `${why}Email to ${mail.to}: ${mail.subject}`;
   if (ctx.dry) { await record(env, ctx, { kind: 'email', title, data: shown }); return { ok: true, practice: true }; }
   const r = await mailer.call(env, mail);
@@ -39,7 +39,7 @@ export async function seal(env, text) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   return `${b64(iv)}.${b64(new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await keyOf(env), enc.encode(text))))}`;
 }
-async function unseal(env, sealed) {
+export async function unseal(env, sealed) {
   try { const [iv, ct] = String(sealed).split('.'); return dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(iv) }, await keyOf(env), unb64(ct))); } catch { return ''; }
 }
 
@@ -71,7 +71,7 @@ function findJson(text) {
 const s = (v, n) => String(v ?? '').trim().slice(0, n);
 // -> { actions: [{ name, title, system, description, spec }] } or { error } in words the owner can pass back to their assistant
 export function parseSpec(text, { taken = [] } = {}) {
-  const j = findJson(text);
+  const j = text && typeof text === 'object' ? text : findJson(text); // a program sends the JSON itself, a person pastes a text with it inside
   if (!j) return { error: 'That is not valid JSON. Ask your assistant to give its answer again as one JSON object in a code block, with no comments in it.' };
   const list = Array.isArray(j) ? j : Array.isArray(j.actions) ? j.actions : [j];
   if (!list.length || list.length > 6) return { error: 'The answer should hold between one and six actions.' };

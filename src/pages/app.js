@@ -13,7 +13,7 @@ function words(turns) {
   return turns.map((t) => {
     if (t.role !== 'tool') return `<div class="msg ${t.role === 'caller' ? 'caller' : 'rep'}">${esc(t.text)}</div>`;
     let d = {}; try { d = JSON.parse(t.data || '{}'); } catch { /* raw */ }
-    const r = d.result || {}; const ok = r.available || r.booked || r.saved || r.transfer;
+    const r = d.result || {}; const ok = r.available || r.booked || r.saved || r.transfer || r.sent;
     return `<div class="did${ok ? '' : ' no'}">${ok ? '✓' : '·'} ${esc(t.text.replace(/_/g, ' '))}${r.when ? ` · ${esc(r.when)}` : ''}${!ok && r.reason ? ` · ${esc(String(r.reason).replace(/_/g, ' '))}` : ''}</div>`;
   }).join('');
 }

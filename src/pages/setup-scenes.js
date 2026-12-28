@@ -148,6 +148,17 @@ export const scenes = (biz, { operator = true, host = 'your AI Rep' } = {}) => {
       ['show', `<h5 style="text-align:center">Connect a phone</h5>${ok(`<b>Samsung Galaxy A07</b> is connected. ${repH} picks up every call to it.`)}${btn('d', 'Done')}`, 'The computer says Connected too', 'pc'],
       ['wait', 2600],
     ],
+    openai: [
+      ['url', 'platform.openai.com'],
+      ['show', `${top('platform.openai.com')}<h5>API keys</h5>${btn('new', 'Create new secret key')}`, 'At OpenAI, open API keys', 'pc'],
+      ['click', 'new', 'Press Create new secret key'],
+      ['add', '<div class="in">sk-••••••••••••••4kQa</div>', 'Copy the key it shows'], ['wait', 1500],
+      ['url', host],
+      ['show', page('OpenAI', field('key', 'Paste the new key here', '', 'sk-...') + btn('go', 'Try it and save')), 'Back here, paste it'],
+      ['type', 'key', '••••••••••••••••', 'Paste the new key'],
+      ['click', 'go', 'Press Try it and save'],
+      ['add', ok('Saved. The new key works.'), 'Every call uses it from now on'], ['wait', 2600],
+    ],
     request: [
       ['url', host],
       ['show', page(`Give ${repH} a phone line`, btn('ask', 'Request my phone line')), 'Press Request my phone line', 'pc'],

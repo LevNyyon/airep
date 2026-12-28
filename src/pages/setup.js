@@ -16,7 +16,7 @@ const ago = (iso) => { const m = Math.round((Date.now() - Date.parse(iso)) / 600
 
 export const STEPS = ['Website', 'Your business', 'Calendar', 'Email', 'Meet your rep', 'Phone line'];
 // once setup is done these pages are the settings. The website lives on Knowledge and the rep on its own page (the rep's name in the menu)
-const SETTINGS = [[2, 'Business'], [3, 'Calendar'], [4, 'Email'], [6, 'Phone line']];
+const SETTINGS = [[2, 'Business'], [3, 'Calendar'], [4, 'Email'], [6, 'Phone line']], OPENAI = [7, 'OpenAI']; // OpenAI: the operator only, and for the whole install
 const KINDS = ['Medical or dental practice', 'Therapy or wellness', 'Home services', 'Property management', 'Law or accounting office', 'Salon or spa', 'Auto shop', 'Restaurant', 'Other'];
 const ZONES = [['America/New_York', 'Eastern'], ['America/Chicago', 'Central'], ['America/Denver', 'Mountain'], ['America/Phoenix', 'Arizona'], ['America/Los_Angeles', 'Pacific'], ['America/Anchorage', 'Alaska'], ['Pacific/Honolulu', 'Hawaii'], ['America/Toronto', 'Toronto'], ['Europe/London', 'London'], ['Europe/Berlin', 'Central Europe'], ['Asia/Jerusalem', 'Israel'], ['Australia/Sydney', 'Sydney']];
 const DAYS = [['mon', 'Monday'], ['tue', 'Tuesday'], ['wed', 'Wednesday'], ['thu', 'Thursday'], ['fri', 'Friday'], ['sat', 'Saturday'], ['sun', 'Sunday']];
@@ -151,7 +151,9 @@ ${done ? `<div class="go"><a class="btn" href="/b/${biz.id}/setup?step=4">Contin
       left: `<form method="post" action="/b/${biz.id}/setup/4" data-guide data-wait="${user.operator ? 'Sending the test email.' : 'Saving.'}">
 ${acts([`<label for="nemail">Type the email address your rep reports to</label><input type="email" id="nemail" name="notify_email" value="${esc(to)}" required placeholder="you@yourbusiness.com">`,
         ...(user.operator ? [`<label for="oemail">Type the owner's sign in address <span class="muted">optional. The owner can then sign in here with a link by email, and sees only this business</span></label><input type="email" id="oemail" name="owner_email" value="${esc(biz.owner_email)}">`] : []),
-        `<label class="check"><input type="checkbox" name="notify_every_call"${biz.notify_every_call ? ' checked' : ''}> Also send a summary of every phone call, even when nothing was booked</label>`,
+        `<label class="check"><input type="checkbox" name="notify_every_call"${biz.notify_every_call ? ' checked' : ''}> Also send a summary of every phone call, even when nothing was booked</label>
+<label class="check" style="margin-top:10px"><input type="checkbox" name="mail_callers"${biz.mail_callers ? ' checked' : ''}> Let ${esc(biz.rep_name)} email a caller: a booking confirmation, or facts they ask for</label>
+<p class="small muted">It goes out from this address with a hidden copy to you. Your rep never writes it freely: it holds only the booking, or your own facts.</p>`,
         `Press <b>${user.operator ? 'Send a test email' : 'Save'}</b>${user.operator ? ', then look in that inbox' : ''}.`], sent)}
 ${sent ? '' : ticks([['notify_email', 'email', 'An address that can get email', 1]])}
 ${see(sent ? `${esc(msg)} Not there? Look in the spam folder, then check the address and send it again.` : user.operator ? 'A test email from AI Rep in that inbox, within a minute.' : 'Your sign in address works right away. Another address gets a link to confirm first.', sent)}
@@ -197,6 +199,37 @@ ${more('<a href="/phone" target="_blank">No app on the phone: use a cable</a>', 
       right: stage('phone', host) };
   },
 };
+
+// Settings, OpenAI (the operator's): the key every call runs on. What OpenAI says about it is asked by the page itself (/api/openai),
+// so the page is there at once. The money left on the account is not something OpenAI tells a key: the page links to where it shows.
+STEP[7] = (biz, { ai, host }) => {
+  const k = ai.key, u = ai.used, n = (x, w) => `${x} ${w}${x === 1 ? '' : 's'}`;
+  return { title: 'OpenAI', why: 'Every call listens, thinks and speaks with this key, and OpenAI bills what the calls use to its account. It is one key for the whole install.',
+    left: `<dl class="kv" style="margin:0 0 20px"><dt>The key</dt><dd>${k.ends ? `<code>sk-…${esc(k.ends)}</code> <span class="small muted">${k.from === 'app' ? `put in here ${ago(k.since)}` : 'from the installer'}</span>` : 'None yet'}</dd>
+<dt>It works</dt><dd id="ai-ok">Asking OpenAI…</dd><dt>Tokens it can use</dt><dd id="ai-left">…</dd>
+<dt>Money left</dt><dd><a href="https://platform.openai.com/settings/organization/billing/overview" target="_blank" rel="noopener">See it at OpenAI</a> <span class="small muted">OpenAI shows it only there</span></dd>
+<dt>Last 30 days</dt><dd>${n(u.phone, 'phone call')}, ${n(u.web, 'call')} in the browser, ${n(u.text, 'typed call')}</dd>
+<dt>Models</dt><dd><code>${esc(ai.live)}</code> speaks, <code>${esc(ai.brain)}</code> thinks</dd></dl>
+<form method="post" action="/b/${biz.id}/setup/7" data-wait="Trying it.">
+${acts(['Open <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener"><b>API keys</b></a> at OpenAI and press <b>Create new secret key</b>.',
+      '<label for="aikey">Paste the new key here <span class="muted">kept encrypted, never shown again</span></label><input type="password" id="aikey" name="key" required autocomplete="off" placeholder="sk-..." style="width:100%;font:inherit;font-size:15px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)">',
+      'Press <b>Try it and save</b>. A key that does not work is not saved, and the old one stays.'])}
+${see('Saved, and "It works: Yes" above.')}
+<div class="go"><button>Try it and save</button></div></form>
+${k.from === 'app' ? `<form method="post" action="/b/${biz.id}/setup/7" class="go" style="margin-top:12px"><input type="hidden" name="do" value="back"><button class="ghost">Use the installer's key again</button></form>` : ''}`,
+    right: stage('openai', host) };
+};
+function openaiClient() {
+  const ok = document.getElementById('ai-ok'), left = document.getElementById('ai-left'), n = (x) => Number(x).toLocaleString('en-US');
+  const pill = (cls, text, more) => { ok.innerHTML = '<span class="pill ' + cls + '"></span> <span class="small muted"></span>'; ok.firstChild.textContent = text; ok.lastChild.textContent = more || ''; };
+  fetch('/api/openai').then((r) => r.json()).then((r) => {
+    if (r.error) { pill('hot', r.reason === 'key' ? 'OpenAI does not know it' : 'No answer', r.reason === 'key' ? 'Make a new one below.' : r.error); left.textContent = 'Not known'; return; }
+    if (!r.credit) pill('hot', 'Out of credit', 'Calls fail until you add some at OpenAI.');
+    else if (r.missing.length) pill('warm', 'Works in part', 'It can not use ' + r.missing.join(' and ') + '.');
+    else if (!r.ok) pill('warm', 'OpenAI said no', r.reason); else pill('good', 'Yes', '');
+    left.textContent = r.tokens_left == null ? 'Not known' : n(r.tokens_left) + ' of ' + n(r.tokens_limit) + ' a minute';
+  }).catch(() => { pill('warm', 'No answer', 'Load the page again.'); left.textContent = 'Not known'; });
+}
 
 // the rep's name, greeting and rules: a screen of step 5 on the way in, a card on the rep's own page afterwards
 export const repFields = (biz) => [`<label for="rname">Type your rep's name</label><input type="text" id="rname" name="rep_name" value="${esc(biz.rep_name)}" required maxlength="30">`,
@@ -266,13 +299,14 @@ export function setupPage(biz, step, ctx) {
   const settings = biz.step > 6, lineDone = lineState(biz).connected || biz.line_status === 'live';
   ctx = { ...ctx, host: ctx.host || 'your AI Rep' };
   // on the way in: dots (done, now, to come). Afterwards four of the pages are the settings, by name
-  const bar = settings ? `<div class="steps">${SETTINGS.map(([n, s]) => (n === step && !ctx.way ? `<span class="on">${s}</span>` : `<a href="/b/${biz.id}/setup?step=${n}" class="${n === step ? 'on' : 'done'}">${s}</a>`)).join('')}</div>`
+  const pills = ctx.user.operator ? [...SETTINGS, OPENAI] : SETTINGS;
+  const bar = settings ? `<div class="steps">${pills.map(([n, s]) => (n === step && !ctx.way ? `<span class="on">${s}</span>` : `<a href="/b/${biz.id}/setup?step=${n}" class="${n === step ? 'on' : 'done'}">${s}</a>`)).join('')}</div>`
     : `<ol class="gdots" aria-label="Steps">${STEPS.map((s, i) => { const n = i + 1, done = n === 6 ? lineDone : n < biz.step; return n === step ? `<li class="now" aria-current="step" title="${s}">${n}</li>` : n <= Math.min(biz.step, 6) ? `<li${done ? ' class="done"' : ''} title="${s}"><a href="/b/${biz.id}/setup?step=${n}" aria-label="Step ${n}: ${s}">${done ? '✓' : n}</a></li>` : `<li title="${s}">${n}</li>`; }).join('')}</ol>`;
   const r = (WAY[`${step}:${ctx.way || ''}`] || STEP[step])(biz, ctx);
   const note = ctx.msg && !(r.msgInSee && !ctx.bad) ? `<div class="note ${ctx.bad ? 'bad' : 'ok'}">${esc(ctx.msg)}</div>` : '';
-  const name = (settings && (SETTINGS.find(([n]) => n === step) || [])[1]) || STEPS[step - 1];
+  const name = (settings && (pills.find(([n]) => n === step) || [])[1]) || STEPS[step - 1];
   const card = `<section class="card"><p class="micro">${settings ? 'Settings' : `Step ${step} of ${STEPS.length}`} / ${name}</p><h1>${r.title}</h1><p class="lead">${r.why}</p>${note}${r.note || ''}${r.left}</section>`;
   return shell({ title: `${settings ? 'Settings' : 'Setup'}: ${name}`, user: ctx.user, biz: biz.step > 5 ? biz : null, on: 'Settings',
     body: `<style>${GUIDE}${r.right ? STAGE_CSS : ''}</style>${bar}${r.right ? `<div class="g">${card}<aside>${r.right}</aside></div>` : `<div class="g1">${card}</div>`}`,
-    script: `(${client})();${r.right ? stageScript(scenes(biz, { operator: Boolean(ctx.user.operator), host: ctx.host })) : ''}${r.talk ? tryScript : ''}` });
+    script: `(${client})();${step === 7 ? `(${openaiClient})();` : ''}${r.right ? stageScript(scenes(biz, { operator: Boolean(ctx.user.operator), host: ctx.host })) : ''}${r.talk ? tryScript : ''}` });
 }

@@ -1,7 +1,7 @@
 {
   "demo-clinic": {
     "name": "Riverside Family Practice", "kind": "Medical practice", "phone": "+15185550100", "address": "214 Maple Street, Suite 3, Albany, NY 12203",
-    "tz": "America/New_York", "booking": "book", "slot_min": 30, "rep_name": "Riley",
+    "tz": "America/New_York", "booking": "book", "slot_min": 30, "rep_name": "Riley", "mail_callers": true,
     "hours": { "mon": ["08:00", "17:00"], "tue": ["08:00", "17:00"], "wed": ["08:00", "17:00"], "thu": ["08:00", "17:00"], "fri": ["08:00", "17:00"] },
     "facts": [
       { "topic": "Doctors", "text": "Dr. Anna Reyes and Dr. Samuel Okafor, both family medicine. Dr. Okafor also sees children." },

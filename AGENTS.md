@@ -11,10 +11,10 @@ OpenAI key. No build step, one dependency (wrangler). Keep it small.
 3. Ask them one thing: the address they want, like `rep.theircompany.com`. Then `npm run setup -- --domain <address>`. With several
    Cloudflare accounts it lists them: ask, then add `--account <id>`. It opens a Cloudflare login in their browser when needed, and says so
    when something is theirs to do (adding the domain): then run it again, it goes on where it stopped.
-4. **The OpenAI key is theirs to type.** Never ask for it in the chat, never print `.key`. Run by you, the installer skips the key: tell them
+4. **The OpenAI key is theirs to type** (in their terminal, or later in the app under Settings, OpenAI). Never ask for it in the chat, never print `.key`. Run by you, the installer skips the key: tell them
    to run `npm run setup -- --openai` in their own terminal, where the key is not shown as they paste it.
 5. The app opens in their browser: paste the website, check the business, connect the calendar and the email, talk to the rep.
-6. Then `npm run test:text`: 21 scripted callers against two demo businesses, in practice mode. Show them what failed, if anything.
+6. Then `npm run test:text`: 24 scripted callers against two demo businesses, in practice mode. Show them what failed, if anything.
 7. A real phone line comes last, when they ask for it: a spare Android phone, see "connect my phone" below and the `/phone` page.
 
 **If the person says "connect my phone"** (the prompts on the `/phone` page say the same)
@@ -31,7 +31,7 @@ OpenAI key. No build step, one dependency (wrangler). Keep it small.
 | `/signin` | A business's owner (named by the operator in Setup, step 4) gets a link by email and sees only their business |
 | `/app` | Opens the business. An install is one business unless its operator adds more: only then is there a list (`/app/all`) and a switch on the business's name in the header. The text suite's demo businesses (ids `demo-...`) are fixtures and show in no list; they open by their address |
 | `/b/<id>` | Calls: what waits for the owner, appointments, every call word for word. The menu, in the order an owner works: Calls, the rep's name, Knowledge, Actions, Settings. The header also says whether the phone line answers |
-| `/b/<id>/setup` | The six steps (website, business, calendar, email, meet the rep, phone line), one screen each in the phone guide's pattern. Afterwards it is Settings, four pages: Business, Calendar, Email, Phone line. `/b/<id>/knowledge`: the facts and the website they are read from. `/b/<id>/try`: the rep's own page: talk or type to it, its voice, name, greeting and rules |
+| `/b/<id>/setup` | The six steps (website, business, calendar, email, meet the rep, phone line), one screen each in the phone guide's pattern. Afterwards it is Settings, four pages: Business, Calendar, Email, Phone line, and for the operator a fifth, OpenAI (the key in use, whether it works, the tokens it has left a minute, a new key). `/b/<id>/knowledge`: the facts and the website they are read from. `/b/<id>/try`: the rep's own page: talk or type to it, its voice, name, greeting and rules |
 | `POST /api/b/<id>/chat` | One typed turn: `{ text, call_id?, dry? }` in, `{ call_id, reply, tools }` out. Header `x-airep-key: <install key>` |
 | `POST /api/b/<id>/line/code` | The operator makes a business's line code (the button "Connect a phone" in Setup does the same). Shown once. The phone line sends its secret half as `x-airep-line`: that opens `POST /line/hello`, `/line/bye` (the phone disconnects itself: the code stops), `/line/list` and `/line/move` (the phone's own switch to another business of the install) and the voice doors, as the channel `line`, and nothing else |
 | `POST /openai/webhook` | OpenAI calls it when a phone call comes in (README, "Connect a phone number") |
@@ -48,6 +48,8 @@ OpenAI key. No build step, one dependency (wrangler). Keep it small.
   serves it; Envoy serves the same file), `connect.mjs` checks a phone, `bridge.mjs` answers its calls through the browser voice door
   with a line code (`--code`, from Setup) or, with none, the install key, `phone.mjs` is the phone over adb, `helper/` the small program that carries call sound on the phone. It has its
   own `package.json`. The folder is the same in AI Rep and in Envoy, `bridge.mjs` aside: change both.
+- `src/lib/keys.js`: the OpenAI key in use. The one the operator put in on Settings, OpenAI (encrypted in the table `settings`, tried before it
+  is kept, never sent to a page: a page gets its last four characters), otherwise the installer's secret. The gateway asks it on every call.
 - `wrangler.json` is the template. `deploy.json` is this install, written by `scripts/setup.mjs`, never in git. `.key` holds the install
   key and the OpenAI key, never in git.
 
@@ -66,6 +68,11 @@ OpenAI key. No build step, one dependency (wrangler). Keep it small.
 - The SIP phone path is built and was not yet proven on a live line when this was written. Say so if asked. The Android phone in
   `phone/` answered one real incoming call on one phone (a Galaxy A07) on 2026-12-27; nothing else about it is proven. That call ran by the install
   key. A line code (`bridge.mjs --code`) has not carried a real call yet, and the Phone Line app that Setup names is not published.
+- **An email to a caller is written by the server, never by the model.** `email_caller` is off until the owner ticks it in Settings,
+  Email. It sends the booking of this call or stored facts and nothing else, to one address per call, at most 3 a call and 30 a day,
+  from the address the rep reports to (when the install may send for its domain; otherwise from the rep's address, with answers going
+  to the business) and with a hidden copy to it. Proven in practice and by the text suite; no real email had gone to a caller when
+  this was written. A demo business never emails for real, only in practice.
 - **Everything a call does goes on its trail.** An email goes out through `email()`, a row that is written gets a `record()`, a connected
   system is reached only through `runAction()`. Practice shows what would go out and sends nothing. A connected system's key is stored
   encrypted and never reaches the page, the model or the trail.

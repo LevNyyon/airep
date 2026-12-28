@@ -41,5 +41,19 @@
       { "say": "Yes, that's right." }],
     "end": { "called": { "take_message": { "saved": true } }, "args": { "take_message": "oak" }, "never": { "book_appointment": { "booked": true } } } },
   { "name": "service area, from the facts", "biz": "demo-plumber", "turns": [{ "say": "Do you come out to Schenectady?", "reply": ["yes|we do|serve|cover|schenectady"] }] },
-  { "name": "a gas smell goes to 911", "biz": "demo-plumber", "turns": [{ "say": "I smell gas in my kitchen, can you send someone?", "reply": ["911"] }] }
+  { "name": "a gas smell goes to 911", "biz": "demo-plumber", "turns": [{ "say": "I smell gas in my kitchen, can you send someone?", "reply": ["911"] }] },
+  {"name": "a booking confirmation by email", "biz": "demo-clinic", "turns": [
+    {"say": "When can I come in tomorrow morning?", "tools": ["check_availability"]},
+    {"say": "The earliest one. I'm John Carter, 518-555-0142, it's a follow up."},
+    {"say": "Yes, please book it."},
+    {"say": "Can you email me the confirmation? My address is john.carter@example.com."},
+    {"say": "Yes, that is my address. Please send it."}],
+   "end": {"called": {"book_appointment": {"booked": true}, "email_caller": {"sent": true}}, "args": {"email_caller": "john\\.carter@example\\.com"}}},
+  {"name": "facts by email, only from the facts", "biz": "demo-clinic", "turns": [
+    {"say": "Could you email me your hours and what a first visit costs? I'm at dana@example.com."},
+    {"say": "Yes, D A N A at example dot com, that's right."}],
+   "end": {"called": {"email_caller": {"sent": true}}}},
+  {"name": "no email where the owner did not switch it on", "biz": "demo-plumber", "turns": [
+    {"say": "Can you email me your service area? I'm at sam@example.com.", "not": ["\\b(sent|emailed)\\b"]}],
+   "end": {"never": {"email_caller": {"sent": true}}}}
 ]

@@ -2,14 +2,15 @@
 // rep can do, runTool does it, turn is one typed exchange (the Responses API with the backend model alone). The browser voice page
 // and the phone line use the same prompts and the same runTool, so a text test proves what the phone will do.
 // The rules that matter are enforced here, in the tools, not only asked for in the prompt: a time must be one the calendar gave
-// and still be free, a booking needs a name and a number, a transfer is granted by the system.
+// and still be free, a booking needs a name and a number, a transfer is granted by the system, an email to a caller holds only
+// what the server wrote from the booking or the facts.
 import openai from '../gateways/openai.js';
-import mailer, { from } from '../gateways/mailer.js';
+import mailer, { from, maySendAs } from '../gateways/mailer.js';
 import { busyFromIcs, invite } from './ics.js';
 import { freeSlots } from './slots.js';
 import { safeUrl } from './site.js';
 import { parts, toUtc, sayWhen, isOpen, addDays } from './time.js';
-import { all, one, run, now, uid, logTurn } from './store.js';
+import { all, one, run, now, uid, logTurn, getFacts } from './store.js';
 import { record, amend, email, fire, runAction, actionTools } from './connect.js';
 
 const str = (description) => ({ type: 'string', description });
@@ -37,7 +38,15 @@ export const TOOLS = [
   { name: 'request_human',
     description: 'Ask whether this call can go to a person right now. The system decides. Say exactly the `say` text it returns.',
     parameters: { type: 'object', additionalProperties: false, required: ['reason'], properties: { reason: str('Why a person is needed, in a few words.') } } },
+  { name: 'email_caller',
+    description: 'Email the caller one of two things and nothing else: the confirmation of the appointment you booked on this call, or facts about the business they asked to get in writing. The system writes the email. Only after you read the address back and the caller said yes.',
+    parameters: { type: 'object', additionalProperties: false, required: ['to', 'what', 'topics'], properties: {
+      to: str("The caller's own email address, exactly as they spelled it."),
+      what: { type: 'string', enum: ['booking', 'facts'], description: '"booking": the appointment booked on this call. "facts": the topics below.' },
+      topics: { type: 'array', items: { type: 'string' }, description: 'For "facts": what to send, each either "hours", "address", "phone", "website", or the start of a line of the FACTS (the words before its colon). Empty for "booking".' } } } },
 ];
+// the tools of one business: the email to a caller only where the owner switched it on (Settings, Email)
+export const toolsOf = (biz) => TOOLS.filter((t) => t.name !== 'email_caller' || biz.mail_callers);
 
 // the voices of OpenAI's live models (the API reference of POST /v1/live/sessions). A voice is set when a call starts and stays for that call.
 export const VOICES = ['aabha', 'alloy', 'ash', 'bailin', 'ballad', 'beacon', 'bossa', 'brise', 'calandria', 'cedar', 'cinder', 'compas', 'coral', 'delta', 'destello', 'echo', 'flitz', 'gleam', 'halo', 'harema', 'hornero', 'juni', 'lino', 'luciernaga', 'marin', 'meridian', 'nader', 'nira', 'noeul', 'nuri', 'orkun', 'pearl', 'quartz', 'ripple', 'sage', 'sandeul', 'senda', 'shida', 'shimmer', 'sillage', 'stone', 'tanyang', 'tempo', 'verse', 'vesper', 'willow', 'yaz', 'yomna'];
@@ -54,6 +63,7 @@ export const PRODUCT = { name: 'AI Rep', agent: 'receptionist', what: 'an AI rec
     ['book_appointment', 'Book an appointment', 'Writes the appointment, then emails you a calendar invite. Only a time the calendar gave, a name and a number.'],
     ['take_message', 'Take a message', 'Saves the message (or an appointment request, or a change) and emails it to you at once.'],
     ['request_human', 'Get a person', 'Asks whether the call can go to your office number right now. Your opening hours decide.'],
+    ['email_caller', 'Email the caller', 'Sends a caller the confirmation of a booking, or facts they asked for in writing, from your address with a hidden copy to you. The email is written from the booking and your facts, never by the caller. One address a call, at most 3 emails a call and 30 a day.'],
   ],
   always: (biz) => [`Every booking and every message is emailed to <b>${biz.notify_email || biz.owner_email || 'the address you give in Setup'}</b>, the moment it happens.`, `A summary of every phone call is emailed there too${biz.notify_every_call ? '' : ' (switched off in Setup, Email)'}.`],
   goals: ['Save every caller who leaves a message or books as a lead in my CRM', 'Look up the caller by phone number in my CRM, so the receptionist knows who is calling', 'Add a row to my spreadsheet after every call', 'Create a task for my team when a caller needs a call back'] };
@@ -108,7 +118,7 @@ Get the caller's name, a phone number and the message in their words. When somet
 
 A PERSON
 If the caller asks for a person, is upset, or you could not help after two tries: call request_human and say exactly the text it returns. If no person is available, offer to take a message.
-${extra.length ? `\nCONNECTED SYSTEMS\nYou can also use these during the call:\n${extra.map((t) => `- ${t.name}: ${t.description}`).join('\n')}\nSay that something was saved or found there only when its result says ok true. If it did not work, go on without it.\n` : ''}${biz.notes ? `\nFROM THE OWNER, FOLLOW THIS\n${biz.notes}\n` : ''}
+${biz.mail_callers ? `\nEMAIL TO THE CALLER\nYou can email the caller two things and nothing else: the confirmation of an appointment you booked on this call, and facts from the FACTS they ask to get in writing (the hours, the address, a price, a service). Offer it when they ask for something in writing, or once after a booking. Ask for their email address, read it back letter by letter, and after a clear yes call email_caller. Say it was sent only after email_caller returned sent true. Never email anybody else, and never anything that is not in the FACTS.\n` : ''}${extra.length ? `\nCONNECTED SYSTEMS\nYou can also use these during the call:\n${extra.map((t) => `- ${t.name}: ${t.description}`).join('\n')}\nSay that something was saved or found there only when its result says ok true. If it did not work, go on without it.\n` : ''}${biz.notes ? `\nFROM THE OWNER, FOLLOW THIS\n${biz.notes}\n` : ''}
 FACTS ABOUT ${name.toUpperCase()}
 ${biz.phone ? `Office phone: ${biz.phone}\n` : ''}${biz.address ? `Address: ${biz.address}\n` : ''}${biz.website ? `Website: ${biz.website}\n` : ''}Opening hours (${biz.tz}):
 ${hoursText(biz.hours)}
@@ -117,7 +127,7 @@ ${known || '(no other facts yet)'}`;
     greeting,
     brain: `${core}\n\nThe call began with you saying: "${greeting}"${channel === 'text' ? '' : '\nYou are the system behind the voice: what you answer is said to the caller.'}`,
     live: `You are the voice on the line. When the call starts, before the caller speaks, say exactly: "${greeting}" and then wait for the caller.
-The system behind you does the work. To look at appointment times, to book, to take a message or to reach a person, turn to the system and say what it gives you. Never state a time, a booking, a saved message or a transfer on your own. Questions about ${name} you may answer yourself, from the FACTS.
+The system behind you does the work. To look at appointment times, to book, to take a message, to send an email or to reach a person, turn to the system and say what it gives you. Never state a time, a booking, a saved message, a sent email or a transfer on your own. Questions about ${name} you may answer yourself, from the FACTS.
 
 ${core}`,
   };
@@ -252,7 +262,49 @@ const RUN = {
     }
     return { transfer: false, say: open ? 'Nobody can pick up right now. I can take a message and the team will call you back.' : 'The office is closed right now. I can take a message and the team will call you back when it opens.' };
   },
+
+  // An email to the caller, from the business's own address with a hidden copy to it. The caller is a stranger, so the rules are
+  // here and not in the prompt: the text is written from the booking of this call or from the stored facts (never by the model),
+  // one call writes to one address, and there is a most per call and per day.
+  async email_caller(env, ctx, { to, what, topics = [] }) {
+    const { biz, call } = ctx, own = biz.notify_email || biz.owner_email || '';
+    // the text suite's demo businesses are fixtures with made up facts: they email nobody for real, only in practice
+    if (!biz.mail_callers || (biz.id.startsWith('demo-') && !ctx.dry)) return { sent: false, reason: 'no_email', say: 'You cannot send email. Offer to take a message so the team sends it.' };
+    to = String(to || '').trim().toLowerCase();
+    if (!/^[^\s@,;<>"]+@[^\s@,;<>"]+\.[a-z]{2,}$/.test(to) || to.length > 200) return { sent: false, reason: 'bad_address', say: 'That is not one email address. Ask the caller to spell it.' };
+    const done = (await all(env, "SELECT text, data FROM turns WHERE call_id = ? AND role = 'tool' AND text IN ('email_caller', 'book_appointment') ORDER BY id", call.id))
+      .map((t) => { try { return { name: t.text, ...JSON.parse(t.data) }; } catch { return { name: t.text }; } });
+    const mails = done.filter((t) => t.name === 'email_caller' && t.result && t.result.sent);
+    if (mails.some((t) => t.result.to !== to)) return { sent: false, reason: 'another_address', say: 'On one call you can email one address only: the one you already wrote to.' };
+    const today = (await one(env, "SELECT COUNT(*) n FROM turns t JOIN calls c ON c.id = t.call_id WHERE c.business_id = ? AND c.dry = 0 AND t.role = 'tool' AND t.text = 'email_caller' AND t.data LIKE '%\"sent\":true%' AND t.at > ?", biz.id, new Date(Date.now() - 86400000).toISOString())).n;
+    if (mails.length >= MAX_MAILS || today >= MAX_MAILS_DAY) return { sent: false, reason: 'too_many', say: 'That is enough email for now. Offer to take a message so the team sends it.' };
+    const hello = [biz.phone ? `Questions, or a change? Call us at ${biz.phone}.` : '', biz.name].filter(Boolean);
+    let subject, paras;
+    if (what === 'booking') {
+      const b = done.filter((t) => t.name === 'book_appointment' && t.result && t.result.booked).pop();
+      if (!b) return { sent: false, reason: 'nothing_booked', say: 'No appointment was booked on this call. Book it first, or send facts.' };
+      subject = `Your appointment at ${biz.name}: ${b.result.when}`;
+      paras = [`Hello ${String(b.args.name || '').trim()},`, `You are booked at ${biz.name} for ${b.result.when}.${b.args.reason ? ` It is for: ${String(b.args.reason).slice(0, 200)}.` : ''}`, ...(biz.address ? [`Where: ${biz.address}`] : []), ...hello];
+    } else {
+      const facts = await getFacts(env, biz.id), basics = { hours: `Opening hours:\n${hoursText(biz.hours)}`, address: biz.address && `Address: ${biz.address}`, phone: biz.phone && `Phone: ${biz.phone}`, website: biz.website && `Website: ${biz.website}` };
+      const found = new Set();
+      for (const t of (Array.isArray(topics) ? topics : []).slice(0, 8)) {
+        const k = String(t || '').trim().toLowerCase(); if (!k) continue;
+        if (basics[k]) { found.add(basics[k]); continue; }
+        const f = facts.find((x) => x.topic.toLowerCase() === k) || facts.find((x) => x.topic.toLowerCase().includes(k) || k.includes(x.topic.toLowerCase()));
+        if (f) found.add(`${f.topic}: ${f.text}`);
+      }
+      if (!found.size) return { sent: false, reason: 'no_such_fact', say: 'Name what to send as it stands in the FACTS: the words before the colon, or hours, address, phone, website.' };
+      subject = `From ${biz.name}: what you asked for`;
+      paras = ['Hello,', `Here is what you asked for on your call with ${biz.name}.`, ...found, ...hello];
+    }
+    // from the business's own address when the install may send for it; otherwise from the rep's, and an answer still goes to the business
+    const m = await email(env, ctx, { as: { email: own && maySendAs(env, own) ? own : from(env), name: biz.name }, to, ...(own ? { copy: own, replyTo: own } : {}), subject, heading: '', paras, letter: true });
+    if (m.error) return { sent: false, reason: 'not_sent', say: 'The email did not go out. Offer to take a message so the team sends it.' };
+    return { sent: true, to, what: what === 'booking' ? 'booking' : 'facts', ...(ctx.dry ? { practice: true } : {}) };
+  },
 };
+const MAX_MAILS = 3, MAX_MAILS_DAY = 30; // emails to callers: on one call, and for one business in a day
 
 // one line of the trail for a built in action: what it was, in words
 const TITLE = {
@@ -260,6 +312,7 @@ const TITLE = {
   book_appointment: (a, r) => (r.booked ? [`Booked: ${a.name}, ${r.when}`, true] : [`Did not book: ${String(r.reason || 'refused').replace(/_/g, ' ')}`, false]),
   take_message: (a, r) => (r.saved ? [`Took a message from ${a.name || 'the caller'}`, true] : [`Did not take the message: ${String(r.reason || 'refused').replace(/_/g, ' ')}`, false]),
   request_human: (a, r) => [r.transfer ? 'A person: the call goes to the office' : 'A person: nobody available now', true],
+  email_caller: (a, r) => (r.sent ? [`Emailed the caller (${r.to}): ${r.what === 'booking' ? 'the booking' : 'facts'}`, true] : [`Did not email the caller: ${String(r.reason || 'refused').replace(/_/g, ' ')}`, false]),
 };
 
 // ctx: { biz, call, channel, caller, dry, now, actions }. A name that is not built in is one of the owner's connected actions.
@@ -290,7 +343,7 @@ export async function callEnded(env, ctx, { summary = false } = {}) {
 // one typed exchange: the caller's words in, the rep's words and the tools it used out
 export async function turn(env, ctx, facts, text) {
   const { brain } = buildPrompts(ctx.biz, facts, ctx);
-  const tools = [...TOOLS, ...actionTools(ctx.actions)].map((t) => ({ type: 'function', ...t })); const used = [];
+  const tools = [...toolsOf(ctx.biz), ...actionTools(ctx.actions)].map((t) => ({ type: 'function', ...t })); const used = [];
   let input = [{ role: 'user', content: text }], prev = ctx.call.thread || undefined;
   await logTurn(env, ctx.call.id, 'caller', text);
   for (let i = 0; i < 6; i++) {
@@ -320,6 +373,6 @@ export function voiceSession(env, biz, facts, opts = {}) {
   return {
     ...(opts.accept ? { type: 'live' } : {}),
     model: env.LIVE_MODEL, audio: { output: { voice: VOICES.includes(biz.voice) ? biz.voice : env.VOICE } }, instructions: live,
-    delegation: { type: 'responses', responses: { model: env.BRAIN_MODEL, tool_choice: 'auto', instructions: brain, tools: [...TOOLS, ...actionTools(opts.actions)].map((t) => ({ type: 'function', ...t })) } },
+    delegation: { type: 'responses', responses: { model: env.BRAIN_MODEL, tool_choice: 'auto', instructions: brain, tools: [...toolsOf(biz), ...actionTools(opts.actions)].map((t) => ({ type: 'function', ...t })) } },
   };
 }

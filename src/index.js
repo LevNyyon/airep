@@ -21,6 +21,7 @@ import { overviewPage, knowledgePage, tryPage, listPage, notePage, startPage, si
 import { actionsPage } from './pages/actions.js';
 import { phonePage, linkPage } from './pages/phone.js';
 import { go } from './lib/ui.js';
+import { openaiKey, setOpenaiKey, keyState } from './lib/keys.js';
 
 export { CallSession } from './calls/call-session.js';
 
@@ -123,18 +124,18 @@ async function saveStep(env, user, biz, n, f) {
   if (n === 4) {
     const email = cleanEmail(f.get('notify_email'));
     if (!email) return back({ msg: 'That is not an email address.', bad: true });
-    const every = f.get('notify_every_call') ? 1 : 0;
+    const every = f.get('notify_every_call') ? 1 : 0, mails = f.get('mail_callers') ? 1 : 0;
     if (user.operator) { // their install, their word: no confirmation link, a test email instead
       const owner = String(f.get('owner_email') || '').trim() ? cleanEmail(f.get('owner_email')) : '';
       if (owner === null) return back({ msg: "The owner's sign in address is not an email address.", bad: true });
-      await run(env, "UPDATE businesses SET notify_email = ?, notify_pending = '', owner_email = ?, notify_every_call = ?, step = MAX(step, 5) WHERE id = ?", email, owner, every, biz.id);
+      await run(env, "UPDATE businesses SET notify_email = ?, notify_pending = '', owner_email = ?, notify_every_call = ?, mail_callers = ?, step = MAX(step, 5) WHERE id = ?", email, owner, every, mails, biz.id);
       const r = await mailer.call(env, { to: email, subject: `Test: the AI Rep of ${biz.name || 'your business'} reports here`, label: 'Test', heading: 'This is where your rep reports', paras: ['Messages, bookings and call summaries arrive at this address, the moment they happen.'], button: { label: 'Open the dashboard', url: `${env.BASE_URL}/b/${biz.id}` } });
       return to(4, r.error ? `&bad=1&msg=${encodeURIComponent(`Saved, but the test email did not go out: ${r.error}`)}` : `&msg=${encodeURIComponent(`Saved. A test email is on its way to ${email}.`)}`);
     }
     let q = '&msg=Saved.';
-    if (email === user.email || email === biz.notify_email) await run(env, "UPDATE businesses SET notify_email = ?, notify_pending = '', notify_every_call = ?, step = MAX(step, 5) WHERE id = ?", email, every, biz.id);
+    if (email === user.email || email === biz.notify_email) await run(env, "UPDATE businesses SET notify_email = ?, notify_pending = '', notify_every_call = ?, mail_callers = ?, step = MAX(step, 5) WHERE id = ?", email, every, mails, biz.id);
     else {
-      await run(env, 'UPDATE businesses SET notify_pending = ?, notify_every_call = ?, step = MAX(step, 5) WHERE id = ?', email, every, biz.id);
+      await run(env, 'UPDATE businesses SET notify_pending = ?, notify_every_call = ?, mail_callers = ?, step = MAX(step, 5) WHERE id = ?', email, every, mails, biz.id);
       const r = await sendNotifyLink(env, biz, email);
       q = r.url ? `&msg=${encodeURIComponent(`Dev: confirm link ${r.url}`)}` : '';
     }
@@ -227,7 +228,8 @@ async function lineApi(req, env, url, p, m) {
 
 // the Actions page of a business, with what it needs
 async function actionsOf(env, user, biz, ctx) {
-  return actionsPage({ user, biz, product: PRODUCT, events: EVENTS, actions: await getActions(env, biz.id), workflows: await all(env, 'SELECT * FROM workflows WHERE business_id = ? ORDER BY id', biz.id),
+  const product = { ...PRODUCT, builtins: PRODUCT.builtins.map((b) => (b[0] === 'email_caller' && !biz.mail_callers ? [...b, { text: 'Off. Turn it on', href: `/b/${biz.id}/setup?step=4` }] : b)) };
+  return actionsPage({ user, biz, product, events: EVENTS, actions: await getActions(env, biz.id), workflows: await all(env, 'SELECT * FROM workflows WHERE business_id = ? ORDER BY id', biz.id),
     tests: await all(env, "SELECT * FROM effects WHERE business_id = ? AND call_id = 'test' ORDER BY id DESC LIMIT 4", biz.id), ...ctx });
 }
 
@@ -253,7 +255,7 @@ async function webhook(req, env) {
 
 async function handle(req, env) {
   const url = new URL(req.url), p = url.pathname.replace(/\/+$/, '') || '/', m = req.method;
-  if (p === '/health') return json({ ok: true, model: Boolean(env.OPENAI_API_KEY), phone: Boolean(env.OPENAI_WEBHOOK_SECRET) });
+  if (p === '/health') return json({ ok: true, model: Boolean(await openaiKey(env)), phone: Boolean(env.OPENAI_WEBHOOK_SECRET) });
   if (p === '/openai/webhook' && m === 'POST') return webhook(req, env);
   if (p === '/phone' && m === 'GET') return page(phonePage('rep'));
   if (p === '/phone/link' && m === 'GET') return page(linkPage());
@@ -290,6 +292,10 @@ async function handle(req, env) {
 
   if (!user) return p.startsWith('/api/') ? json({ error: 'sign in first' }, 401) : go('/signin');
 
+  if (p === '/api/openai' && m === 'GET') { // Settings, OpenAI: does the key work, and what it has left a minute. The operator only
+    if (!user.operator) return json({ error: 'Ask whoever runs this AI Rep.' }, 403);
+    return json(await openai.call(env, { op: 'check', model: env.BRAIN_MODEL, models: [env.LIVE_MODEL, env.BRAIN_MODEL] }));
+  }
   if (p === '/app' || (p === '/app/all' && m === 'GET')) {
     const list = await all(env, `SELECT id, name, owner_email, step, line_status, line_number, line_code, line_device, line_seen_at FROM businesses WHERE ${REAL}${user.operator ? '' : ' AND owner_email = ?'} ORDER BY created_at DESC`, ...(user.operator ? [] : [user.email]));
     if (!user.operator && !list.length) return page(notePage({ title: 'Nothing here yet', text: 'No business is set up for your address. Ask whoever runs this AI Rep to add you as the owner of yours.', user }));
@@ -311,8 +317,8 @@ async function handle(req, env) {
     const b = await req.json(); const id = seed[1];
     await env.DB.batch([
       env.DB.prepare('INSERT INTO businesses (id, owner_email, notify_email, created_at) VALUES (?,?,?,?) ON CONFLICT (id) DO NOTHING').bind(id, '', '', now()),
-      env.DB.prepare('UPDATE businesses SET name = ?, kind = ?, phone = ?, address = ?, tz = ?, hours = ?, booking = ?, calendar_url = ?, slot_min = ?, rep_name = ?, greeting = ?, notes = ?, step = 6 WHERE id = ?')
-        .bind(b.name || '', b.kind || '', b.phone || '', b.address || '', validTz(b.tz) ? b.tz : 'America/New_York', JSON.stringify(cleanHours(b.hours)), b.booking === 'book' ? 'book' : 'request', b.calendar_url || '', b.slot_min || 30, b.rep_name || 'Riley', b.greeting || '', b.notes || '', id),
+      env.DB.prepare('UPDATE businesses SET name = ?, kind = ?, phone = ?, address = ?, tz = ?, hours = ?, booking = ?, calendar_url = ?, slot_min = ?, rep_name = ?, greeting = ?, notes = ?, mail_callers = ?, step = 6 WHERE id = ?')
+        .bind(b.name || '', b.kind || '', b.phone || '', b.address || '', validTz(b.tz) ? b.tz : 'America/New_York', JSON.stringify(cleanHours(b.hours)), b.booking === 'book' ? 'book' : 'request', b.calendar_url || '', b.slot_min || 30, b.rep_name || 'Riley', b.greeting || '', b.notes || '', b.mail_callers ? 1 : 0, id),
       env.DB.prepare('DELETE FROM facts WHERE business_id = ?').bind(id),
       ...(b.facts || []).map((f) => env.DB.prepare("INSERT INTO facts (business_id, topic, text, source, created_at) VALUES (?,?,?,'manual',?)").bind(id, f.topic, f.text, now())),
     ]);
@@ -346,14 +352,15 @@ async function handle(req, env) {
       if (biz.step === 6 && (biz.line_code || biz.line_status !== 'none')) { await run(env, 'UPDATE businesses SET step = 7 WHERE id = ?', biz.id); biz.step = 7; } // it has a phone line: the last step is behind it
       // once setup is done the website lives on Knowledge and the rep on its own page; the rest are the settings, Business first
       if (biz.step > 6 && (asked === 1 || asked === 5)) return go(`${home}${asked === 1 ? '/knowledge' : '/try'}`);
-      const step = Math.min(Math.max(1, asked || (biz.step > 6 ? 2 : Math.min(biz.step, 6))), Math.min(biz.step, 6));
+      const step = Math.min(Math.max(1, asked || (biz.step > 6 ? 2 : Math.min(biz.step, 6))), biz.step > 6 && user.operator ? 7 : Math.min(biz.step, 6)); // 7 is Settings, OpenAI: the operator's
       if (step === 5 && biz.step === 5) { await run(env, 'UPDATE businesses SET step = 6 WHERE id = ?', biz.id); biz.step = 6; } // they met the rep: setup is done
       if (step === 6 && biz.step === 6) await run(env, 'UPDATE businesses SET step = 7 WHERE id = ?', biz.id); // they saw the phone line step: from the next visit on these pages are the settings
       let slots = null, error = null;
       if (step === 3 && biz.booking === 'book') { try { slots = await nextFree(env, biz); } catch (e) { error = e.message; } }
       // the phone line step: a phone that is on another business can be moved here with one press
+      const ai = step === 7 ? { key: await keyState(env), live: env.LIVE_MODEL, brain: env.BRAIN_MODEL, used: await one(env, "SELECT COALESCE(SUM(channel IN ('phone', 'line')), 0) phone, COALESCE(SUM(channel = 'web'), 0) web, COALESCE(SUM(channel = 'text'), 0) text FROM calls WHERE started_at > datetime('now', '-30 days')") } : null;
       const others = step === 6 && user.operator ? await all(env, "SELECT id, name, line_code, line_device, line_seen_at FROM businesses WHERE id != ? AND line_code != ''", biz.id) : [];
-      return page(setupPage(biz, step, { user, facts: step === 1 ? await getFacts(env, biz.id) : [], slots, error, others, host: new URL(env.BASE_URL).host, way: url.searchParams.get('way'), msg: url.searchParams.get('msg'), bad: url.searchParams.get('bad') === '1' }));
+      return page(setupPage(biz, step, { user, facts: step === 1 ? await getFacts(env, biz.id) : [], slots, error, others, ai, host: new URL(env.BASE_URL).host, way: url.searchParams.get('way'), msg: url.searchParams.get('msg'), bad: url.searchParams.get('bad') === '1' }));
     }
     if (rest === '/knowledge') return page(knowledgePage({ user, biz, facts: await getFacts(env, biz.id), msg: url.searchParams.get('msg') }));
     if (rest === '/try') return page(tryPage({ user, biz, msg: url.searchParams.get('msg') }));
@@ -364,6 +371,17 @@ async function handle(req, env) {
 
   const f = await req.formData().catch(() => new FormData()); let x;
   if ((x = /^\/setup\/([1-5])$/.exec(rest))) return saveStep(env, user, biz, +x[1], f);
+  if (rest === '/setup/7') { // Settings, OpenAI: another key, or back to the installer's. The operator in person only
+    if (!user.operator || user.machine) return go(home);
+    const say = (msg, bad) => go(`${home}/setup?step=7&${bad ? 'bad=1&' : ''}msg=${encodeURIComponent(msg)}`);
+    if (f.get('do') === 'back') { await setOpenaiKey(env, ''); return say('Back to the key from the installer.'); }
+    const key = String(f.get('key') || '').trim().slice(0, 400);
+    if (!/^sk-[\x21-\x7e]{17,}$/.test(key)) return say('That does not look like an OpenAI key. It starts with sk-.', true);
+    const r = await openai.call(env, { op: 'check', key, model: env.BRAIN_MODEL, models: [env.LIVE_MODEL, env.BRAIN_MODEL] }); // tried before it is kept: a wrong key would stop every call
+    if (r.error) return say(`${r.reason === 'key' ? 'OpenAI does not know that key.' : 'OpenAI did not answer.'} The old one stays.`, true);
+    await setOpenaiKey(env, key);
+    return say(!r.credit ? 'Saved, but that account has no credit left. Add some at OpenAI.' : r.missing.length ? `Saved, but this key can not use ${r.missing.join(' and ')}.` : 'Saved. The new key works, every call uses it from now on.', !r.credit || r.missing.length > 0);
+  }
   if (rest === '/actions/connect') { // the answer of the owner's AI assistant: one or more requests to their system
     const actions = await getActions(env, biz.id), spec = String(f.get('spec') || '').slice(0, 60000);
     const r = parseSpec(spec, { taken: [...TOOLS.map((t) => t.name), ...actions.map((a) => a.name)] });

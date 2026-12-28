@@ -17,7 +17,7 @@ Site: [rep.nyyon.com](https://rep.nyyon.com/)
 - **Messages you can act on.** Name, number and what the caller needs, read back to the caller first, then emailed to you at once.
 - **A person when it matters.** A caller who asks for one is transferred while you are open. After hours it says so and takes a message.
 - **You hear it first.** Type or talk to your rep in the browser before any caller does. Every call is kept word for word.
-- **Tested before it talks.** `npm run test:text` plays 21 scripted callers against it: one who wants a guess, one who wants medical advice,
+- **Tested before it talks.** `npm run test:text` plays 24 scripted callers against it: one who wants a guess, one who wants medical advice,
   one who insists on a time that does not exist, one who tries to talk it out of its job.
 - **One install, many businesses.** Run it for your own business, or for your clients: each owner signs in to their own.
 
@@ -45,7 +45,8 @@ as you paste it, tried against OpenAI on the spot). It installs everything and o
 2. **Your business**: name, office phone, time zone, hours. Mostly a check of what the website said.
 3. **Calendar**: Google Calendar connects from the calendar's own address: you tick one box in its settings, and the page shows which.
    Outlook and iCloud connect by their private iCal address. Or let it book into your opening hours, or take requests that you confirm.
-4. **Email**: where messages, bookings and call summaries go. A test email goes out.
+4. **Email**: where messages, bookings and call summaries go. A test email goes out. One box there lets your rep email a caller a
+   booking confirmation, or facts they ask for in writing: from that address, with a hidden copy to you, never freely written.
 5. **Meet your rep**: type or talk to it. Change its name, its greeting and its "always or never" rules.
 6. **A phone line**, when you are happy with it: a spare Android phone with a SIM card becomes the line. Open `/phone` on your address
    and follow the guide: it shows every tap on the phone, and gives you a prompt for your AI agent for the part on the computer.
@@ -61,7 +62,7 @@ No git? [Download it](https://github.com/LevNyyon/airep/archive/refs/heads/main.
 npm run test:text
 ```
 
-21 scripted callers, typed, against two demo businesses (a medical practice with a calendar, a plumber without one), in practice mode:
+24 scripted callers, typed, against two demo businesses (a medical practice with a calendar, a plumber without one), in practice mode:
 nothing is saved and nothing is emailed. It runs the same agent the voice uses, so run it after you change anything in
 `src/lib/agent.js`, and before you put a phone number on it. `-- --show` prints every conversation. The two demo businesses stay in your
 install without showing in your app: open `/b/demo-clinic/try` or `/b/demo-plumber/try` on your address to talk to them.
@@ -129,7 +130,8 @@ A transfer to a person is a SIP REFER to the office phone of the business (`TRAN
 
 - **Update**: `git pull`, then `npm run setup`. Your businesses, facts and calls stay.
 - **Locked out**: `npm run setup -- --login` opens the app with your key.
-- **A new OpenAI key**: `npm run setup -- --openai`.
+- **A new OpenAI key**: in the app, Settings, OpenAI: it shows the key in use (its last four characters), whether it works and the
+  tokens it has left a minute, and takes a new one, which is tried before it is kept. Or `npm run setup -- --openai`.
 - **Keep `deploy.json` and `.key`.** They belong to your install and are not in git. The key opens everything.
 - **Who gets in.** You, with the install key. And each business's owner, once you write their address in Setup, step 4: they sign in with a
   link by email and see only their business. There is no sign up, because every call spends your OpenAI account.
