@@ -1,0 +1,196 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Phone Line</title>
+<script>
+// One call that Envoy makes through this phone. It does what Envoy's bridge does on a computer (phone/bridge.mjs in
+// Envoy): the voice session is opened first, then the phone dials, and from the pick up on the call's sound goes
+// both ways. The app (Call.java) is "Native": it dials, carries the sound, plays the keys and makes the requests,
+// which carry the line code and so never go through this page.
+// Envoy speaks first, and nobody waits for it: its first sentence is spoken before the phone dials, kept here, and
+// played the moment the call's sound is open.
+// line.html is its sibling for the calls AI Rep answers; the two sound workers are the same.
+
+const workers = `
+class Feed extends AudioWorkletProcessor {
+  constructor() { super(); this.queue = []; this.at = 0; this.port.onmessage = e => { this.queue.push(e.data); if (this.queue.length > 25) this.queue.shift(); }; }
+  process(inputs, outputs) {
+    const out = outputs[0][0];
+    for (let i = 0; i < out.length; i++) {
+      const now = this.queue[0];
+      if (!now) { out[i] = 0; continue; }
+      out[i] = now[this.at++] / 32768;
+      if (this.at >= now.length) { this.queue.shift(); this.at = 0; }
+    }
+    return true;
+  }
+}
+class Tap extends AudioWorkletProcessor {
+  constructor() { super(); this.piece = new Int16Array(320); this.n = 0; }
+  process(inputs) {
+    const sound = inputs[0][0];
+    if (!sound) return true;
+    for (let i = 0; i < sound.length; i++) {
+      this.piece[this.n++] = Math.max(-32768, Math.min(32767, Math.round(sound[i] * 32768)));
+      if (this.n === 320) { this.port.postMessage(this.piece.slice()); this.n = 0; }
+    }
+    return true;
+  }
+}
+registerProcessor('feed', Feed);
+registerProcessor('tap', Tap);`;
+
+const config = JSON.parse(Native.config()), base = '/e/' + config.errand;
+let pc, ctx, feed, dc, callId = config.call, pending = 0, stopped = false, asked = 0, finished = false, spokeAt = 0, hang, clock, minutes = 120;
+const waiting = {}, handled = new Set(), lines = {};
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// The first sentence: its sound while the line is not open yet (20 ms pieces), and whether all of it was spoken.
+// open: somebody is on the line and the phone carries our sound.
+const hello = []; let opening = '', open = false, ready = false, quiet = 0, helloDone = () => {};
+const helloSpoken = new Promise(r => { helloDone = () => { ready = true; r(); }; });
+// Sound into the call, in order. playedTo: when the last of it has played. Behind (the first sentence was given all at
+// once), pauses are left out until it has caught up: otherwise every answer would come that much later.
+let playedTo = 0, hush = 0;
+const say = (piece, loud) => {
+  const now = Date.now(), ms = piece.length / 16;
+  hush = loud ? 0 : hush + ms;
+  if (hush > 120 && playedTo > now + 60) return;
+  playedTo = Math.max(now, playedTo) + ms;
+  Native.rep(btoa(String.fromCharCode.apply(null, new Uint8Array(piece.buffer))));
+};
+// from the voice session: 20 ms of what Envoy says
+function envoy(piece) {
+  if (!open && ready) return; // it only waits for somebody to pick up: nobody hears this
+  let peak = 0; for (const v of piece) peak = Math.max(peak, Math.abs(v));
+  const loud = peak > 300;
+  if (open) return say(piece, loud);
+  if (!loud && !hello.length) return;
+  hello.push(piece); quiet = loud ? 0 : quiet + 1;
+  if (quiet > 40) { hello.splice(-quiet); helloDone(); } // 0.8 s of quiet: the sentence is whole
+}
+
+const post = (path, body, sdp) => new Promise(resolve => {
+  const id = ++asked; waiting[id] = resolve;
+  Native.post(id, base + path, sdp ? body : JSON.stringify(body), !!sdp);
+});
+function posted(id, status, call, text, number, wait, first) { const done = waiting[id]; delete waiting[id]; if (done) done({ status, callId: call, text, number, wait, first }); }
+
+// from the app: 20 ms of what the other side says
+function caller(piece) {
+  if (!feed) return;
+  const raw = atob(piece), sound = new Int16Array(raw.length / 2);
+  for (let i = 0; i < sound.length; i++) sound[i] = (raw.charCodeAt(i * 2) | raw.charCodeAt(i * 2 + 1) << 8) << 16 >> 16;
+  feed.port.postMessage(sound, [sound.buffer]);
+}
+
+// one line per stretch of speech of one side: the errand's page follows the call
+const flush = role => {
+  const l = lines[role]; delete lines[role];
+  if (l && l.text.trim() && callId) { Native.log(role, l.text.trim()); post('/voice/lines', { call_id: callId, lines: [{ role, text: l.text.trim() }] }); }
+};
+const heard = (role, delta) => {
+  if (!delta || (!open && ready)) return; // what it says to a phone that still rings, after its first sentence, nobody hears
+  let l = lines[role];
+  if (!l || (open && Date.now() - l.at > 2500)) { flush(role); l = lines[role] = { text: '' }; } // the first sentence goes on the call's page when somebody hears it
+  l.text += delta; l.at = Date.now();
+};
+
+const send = o => dc && dc.readyState === 'open' && dc.send(JSON.stringify(o));
+async function tool(item) {
+  if (!item.call_id || handled.has(item.call_id) || finished) return; // the same call can be reported twice
+  handled.add(item.call_id); pending++;
+  flush('line'); flush('envoy');
+  let result;
+  try {
+    let args = {}; try { args = JSON.parse(item.arguments || '{}'); } catch { /* none */ }
+    result = JSON.parse((await post('/voice/tool', { call_id: callId, name: item.name, args })).text);
+  } catch { result = { ok: false, error: 'internal_error', say: 'Something went wrong on my side. Go on with the call without it.' }; }
+  Native.log('tool', item.name + (result.pressed ? ' ' + result.keys : result.finished ? ' ' + result.outcome : ''));
+  if (item.name === 'press_keys' && result.pressed) await sleep(Native.keys(String(result.keys))); // the keys go out as tones, and Envoy's own sound waits for them
+  send({ type: 'response.item.create', item: { type: 'function_call_output', call_id: item.call_id, output: JSON.stringify(result) } });
+  pending--;
+  if (item.name === 'finish' && result.finished) { // the call is over: the voice says the last words, then the phone hangs up
+    finished = true;
+    if (result.last_words) send({ type: 'session.commentary.append', delegation_id: null, content: result.last_words });
+    const t0 = Date.now(); spokeAt = t0;
+    hang = setInterval(() => { if (Date.now() - t0 > 30000 || (Date.now() - t0 > 4000 && Date.now() - spokeAt > 3000)) Native.done('Envoy finished and hung up', ''); }, 500);
+    return;
+  }
+  if (!pending && !finished) send({ type: 'response.create' }); // the backend goes on only when every call of the batch has its result
+}
+
+// from the app: somebody, or something, picked up
+function answered() {
+  post('/voice/lines', { call_id: callId, lines: [], answered: true });
+  clock = setTimeout(() => Native.done('the time ran out', `The time for this call ran out after ${minutes} minutes.`), minutes * 60000);
+}
+
+// from the app: the call's sound is open. The first sentence goes out at once; what is still being spoken comes right behind it.
+function opened() {
+  open = true;
+  for (const piece of hello) say(piece, true);
+  flush('envoy');
+}
+
+async function start() {
+  ctx = new AudioContext({ sampleRate: 16000 });
+  await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([workers], { type: 'application/javascript' })));
+  await ctx.resume();
+  feed = new AudioWorkletNode(ctx, 'feed', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [1] });
+  const toEnvoy = ctx.createMediaStreamDestination();
+  feed.connect(toEnvoy);
+
+  pc = new RTCPeerConnection();
+  pc.addTrack(toEnvoy.stream.getAudioTracks()[0], toEnvoy.stream);
+  pc.ontrack = ({ streams: [stream] }) => {
+    // the browser engine only lets a remote stream's sound through once an element holds it; this one stays silent
+    const holder = new Audio(); holder.muted = true; holder.srcObject = stream;
+    const tap = new AudioWorkletNode(ctx, 'tap', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
+    const mute = ctx.createGain(); mute.gain.value = 0;
+    ctx.createMediaStreamSource(stream).connect(tap).connect(mute).connect(ctx.destination); // tap is only run when it leads somewhere
+    tap.port.onmessage = e => envoy(e.data);
+  };
+
+  dc = pc.createDataChannel('oai-events');
+  dc.onmessage = m => {
+    let e; try { e = JSON.parse(m.data); } catch { return; }
+    if (e.type === 'session.input_transcript.delta') heard('line', e.delta);
+    else if (e.type === 'session.output_transcript.delta') { spokeAt = Date.now(); heard('envoy', e.delta); }
+    else if (e.type === 'response.event' && e.event?.type === 'response.output_item.done' && e.event.item?.type === 'function_call') tool(e.event.item);
+    else if (e.type === 'session.started' && opening) send({ type: 'session.instructions.append', delegation_id: null, content: opening });
+    else if (e.type === 'session.closed') Native.done('the voice session closed', 'Envoy lost the line and the call was ended.');
+    else if (e.type === 'error') Native.log('error', e.error?.message || 'voice session error');
+  };
+  pc.onconnectionstatechange = () => ['failed', 'disconnected', 'closed'].includes(pc.connectionState) && !stopped && Native.done('the voice link dropped', 'Envoy lost the line and the call was ended.');
+
+  // Envoy's side first, before the phone rings anybody: if Envoy says no, nobody is called
+  await pc.setLocalDescription(await pc.createOffer());
+  const r = await post('/voice/session?line=1', pc.localDescription.sdp, true);
+  if (r.status !== 200) {
+    let no = {}; try { no = JSON.parse(r.text); } catch { /* not ours to read */ }
+    return Native.done(`Envoy did not start the call: ${no.error || r.status}`, 'The phone could not open the call with Envoy.');
+  }
+  if (r.callId) callId = r.callId;
+  minutes = Math.min(120, Math.max(5, +r.wait || 120));
+  try { opening = decodeURIComponent(r.first || ''); } catch { /* not ours to read: it speaks when they pick up */ }
+  if (!opening) helloDone(); // a menu comes first, or an older Envoy: then it listens
+  await pc.setRemoteDescription({ type: 'answer', sdp: r.text });
+  Native.log('call', `${callId}, errand ${config.errand}`);
+  await Promise.race([helloSpoken, sleep(15000)]); // its first sentence is ready before the phone rings anybody
+  if (stopped) return;
+  Native.log('first sentence', !opening ? 'none' : ready ? `ready, ${(hello.length / 50).toFixed(1)} s` : 'not ready in time, it is spoken live');
+  Native.dial(r.number || '');
+}
+
+// from the app: the call is over. why goes on the errand when Envoy did not get to finish.
+function stop(why) {
+  if (stopped) return;
+  stopped = true;
+  clearInterval(hang); clearTimeout(clock);
+  flush('line'); flush('envoy');
+  if (callId) post('/voice/lines', { call_id: callId, lines: [], end: true, why: why || '' });
+  try { pc && pc.close(); ctx && ctx.close(); } catch { /* closing anyway */ }
+}
+
+start().catch(e => Native.done('the voice session did not start: ' + e.message, 'The phone could not open the call with Envoy.'));
+</script>

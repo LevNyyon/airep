@@ -104,11 +104,15 @@ node bridge.mjs      # practice: the rep talks, nothing is saved. Add --real whe
 Android 13 or newer and a phone maker that lets a program reach call sound; `npm run connect` tells you. The computer has to stay on with
 the line running. Not tried yet: Windows, Linux, other phones, the caller's number reaching the rep, a transfer to a person. A limit today: a business gets
 30 spoken calls a day, browser tests and phone calls counted together; past that the line picks up and hangs up until the next day.
-`phone/helper/PhoneAudio.java` is the small program that runs on the phone through USB debugging; `helper/build.sh` rebuilds it.
+`phone/helper/PhoneAudio.java` is the small program that runs on the phone through USB debugging; `helper/build.sh` rebuilds it. The jar here is the
+build that answered that call. The source has since gained what the app and Envoy need (`serve`, `voip`, `wait`): a jar built from it has
+not carried a call yet.
 
 Setup's Phone line step gives the phone a line code ("Connect a phone"): one code per business, instead of the install key. It also
-names a Phone Line app that takes the code by pointing the phone at a square, with no cable. That app is not published yet: until it is,
-use the cable, behind "No app on the phone: use a cable" on that step. A line code has not carried a real call yet.
+names a Phone Line app that takes the code by pointing the phone at a square, with no cable and no computer that stays on. The app is in
+`phone/app` and its APK is on this repository's releases: [phone/app/README.md](phone/app/README.md) has the steps and what is proven. It
+has not answered an incoming call for AI Rep yet, so the cable ("No app on the phone: use a cable" on that step) is still the path
+that has. A line code has not carried an incoming call yet.
 
 ### A number from a phone carrier
 

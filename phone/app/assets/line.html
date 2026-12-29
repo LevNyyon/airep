@@ -1,0 +1,136 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Phone Line</title>
+<script>
+// One call's voice session with AI Rep. Does what Rep's browser page does (src/pages/try.js) and what
+// phone/bridge.mjs does on a computer, with the phone call where the microphone and the speaker were.
+// The app (Call.java) is "Native": it carries the sound and makes the requests to AI Rep.
+
+// Two small sound workers. feed plays what the caller says into the session; tap hands the app what the rep says.
+const workers = `
+class Feed extends AudioWorkletProcessor {
+  constructor() { super(); this.queue = []; this.at = 0; this.port.onmessage = e => { this.queue.push(e.data); if (this.queue.length > 25) this.queue.shift(); }; }
+  process(inputs, outputs) {
+    const out = outputs[0][0];
+    for (let i = 0; i < out.length; i++) {
+      const now = this.queue[0];
+      if (!now) { out[i] = 0; continue; }
+      out[i] = now[this.at++] / 32768;
+      if (this.at >= now.length) { this.queue.shift(); this.at = 0; }
+    }
+    return true;
+  }
+}
+class Tap extends AudioWorkletProcessor {
+  constructor() { super(); this.piece = new Int16Array(320); this.n = 0; }
+  process(inputs) {
+    const sound = inputs[0][0];
+    if (!sound) return true;
+    for (let i = 0; i < sound.length; i++) {
+      this.piece[this.n++] = Math.max(-32768, Math.min(32767, Math.round(sound[i] * 32768)));
+      if (this.n === 320) { this.port.postMessage(this.piece.slice()); this.n = 0; }
+    }
+    return true;
+  }
+}
+registerProcessor('feed', Feed);
+registerProcessor('tap', Tap);`;
+
+let pc, ctx, feed, dc, callId = '', pending = 0, stopped = false, asked = 0, spoke = false;
+const began = Date.now(), waiting = {}, handled = new Set(), lines = {};
+
+const post = (path, body, sdp) => new Promise(resolve => {
+  const id = ++asked; waiting[id] = resolve;
+  Native.post(id, path, sdp ? body : JSON.stringify(body), !!sdp);
+});
+function posted(id, status, call, text) { const done = waiting[id]; delete waiting[id]; if (done) done({ status, callId: call, text }); }
+
+// from the app: 20 ms of what the caller says
+function caller(piece) {
+  if (!feed) return;
+  const raw = atob(piece), sound = new Int16Array(raw.length / 2);
+  for (let i = 0; i < sound.length; i++) sound[i] = (raw.charCodeAt(i * 2) | raw.charCodeAt(i * 2 + 1) << 8) << 16 >> 16;
+  feed.port.postMessage(sound, [sound.buffer]);
+}
+
+const flush = role => {
+  const l = lines[role]; delete lines[role];
+  if (l && callId) { Native.log(role, l.text); post('/voice/lines', { call_id: callId, lines: [{ role, text: l.text }] }); }
+};
+const heard = (role, delta) => {
+  if (!delta) return;
+  let l = lines[role];
+  if (!l || Date.now() - l.at > 2500) { if (!delta.trim()) return; flush(role); l = lines[role] = { text: '' }; }
+  l.text += (/[.!?]$/.test(l.text) && !/^\s/.test(delta) ? ' ' : '') + delta; l.at = Date.now();
+};
+
+const send = o => dc && dc.readyState === 'open' && dc.send(JSON.stringify(o));
+async function tool(item) {
+  if (!item.call_id || handled.has(item.call_id)) return;
+  handled.add(item.call_id); pending++;
+  let result = { ok: false, error: 'internal_error' };
+  try {
+    let args = {}; try { args = JSON.parse(item.arguments || '{}'); } catch { /* none */ }
+    const r = await post('/voice/tool', { call_id: callId, name: item.name, args });
+    if (r.status === 200) result = JSON.parse(r.text);
+  } catch { /* the rep is told it failed */ }
+  Native.log('tool', item.name);
+  send({ type: 'response.item.create', item: { type: 'function_call_output', call_id: item.call_id, output: JSON.stringify(result) } });
+  if (!--pending) send({ type: 'response.create' });
+}
+
+async function start() {
+  const config = JSON.parse(Native.config());
+  ctx = new AudioContext({ sampleRate: 16000 });
+  await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([workers], { type: 'application/javascript' })));
+  await ctx.resume();
+  feed = new AudioWorkletNode(ctx, 'feed', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [1] });
+  const toRep = ctx.createMediaStreamDestination();
+  feed.connect(toRep);
+
+  pc = new RTCPeerConnection();
+  pc.addTrack(toRep.stream.getAudioTracks()[0], toRep.stream);
+  pc.ontrack = ({ streams: [stream] }) => {
+    // the browser engine only lets a remote stream's sound through once an element holds it; this one stays silent
+    const holder = new Audio(); holder.muted = true; holder.srcObject = stream;
+    const tap = new AudioWorkletNode(ctx, 'tap', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1] });
+    const mute = ctx.createGain(); mute.gain.value = 0;
+    ctx.createMediaStreamSource(stream).connect(tap).connect(mute).connect(ctx.destination); // tap is only run when it leads somewhere
+    tap.port.onmessage = e => {
+      const bytes = new Uint8Array(e.data.buffer);
+      if (!spoke && e.data.some(s => Math.abs(s) > 1000)) { spoke = true; Native.log('timing', `rep's first sound ${Date.now() - began} ms after pick up`); }
+      Native.rep(btoa(String.fromCharCode.apply(null, bytes)));
+    };
+  };
+
+  dc = pc.createDataChannel('oai-events');
+  dc.onmessage = m => {
+    let e; try { e = JSON.parse(m.data); } catch { return; }
+    if (e.type === 'session.started') { Native.listening(); send({ type: 'session.commentary.append', delegation_id: null, content: config.say }); }
+    else if (e.type === 'session.input_transcript.delta') heard('caller', e.delta);
+    else if (e.type === 'session.output_transcript.delta') heard('rep', e.delta);
+    else if (e.type === 'response.event' && e.event?.type === 'response.output_item.done' && e.event.item?.type === 'function_call') tool(e.event.item);
+    else if (e.type === 'session.closed') Native.over('the voice session closed');
+    else if (e.type === 'error') Native.log('error', e.error?.message || 'voice session error');
+  };
+  pc.onconnectionstatechange = () => ['failed', 'disconnected', 'closed'].includes(pc.connectionState) && !stopped && Native.over('the voice link dropped');
+
+  await pc.setLocalDescription(await pc.createOffer());
+  const r = await post('/voice/session' + (config.real ? '' : '?dry=1'), pc.localDescription.sdp, true);
+  if (r.status !== 200) return Native.over(`AI Rep refused the call: ${r.status} ${r.text.slice(0, 200)}`);
+  callId = r.callId;
+  await pc.setRemoteDescription({ type: 'answer', sdp: r.text });
+  Native.log('call', callId + (config.real ? '' : ' (practice)'));
+}
+
+// from the app: the call is over
+function stop() {
+  if (stopped) return;
+  stopped = true;
+  flush('caller'); flush('rep');
+  if (callId) post('/voice/lines', { call_id: callId, lines: [], end: true });
+  try { pc && pc.close(); ctx && ctx.close(); } catch { /* closing anyway */ }
+}
+
+start().catch(e => Native.over('the voice session did not start: ' + e.message));
+</script>

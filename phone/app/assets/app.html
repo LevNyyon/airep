@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phone Line</title>
+<!-- ponytail: the two typefaces come from Google Fonts, like on the websites. Offline the phone's own font shows. Put the files in assets if that matters. -->
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* The app's one screen, in the look of the Nyyon websites: where the line stands, the one thing the person has to do, the log, help. */
+:root{--paper:#FAFAF9;--ink:#0A0A0A;--line:#E7E5E4;--mute:#78716C;--card:#FFFFFF;--green:#22A06B;--greentext:#1a7f4b;--greenbg:#eef8f2;
+--amber:#b45309;--amberbg:#fdf6ec;--body:'Inter',system-ui,sans-serif;--mono:'JetBrains Mono',ui-monospace,monospace}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font:400 15px/1.55 var(--body);background-color:var(--paper);color:var(--ink);-webkit-font-smoothing:antialiased;
+background-image:linear-gradient(to right,rgba(10,10,10,.04) 1px,transparent 1px),linear-gradient(to bottom,rgba(10,10,10,.04) 1px,transparent 1px);background-size:56px 56px}
+[hidden]{display:none!important}
+.micro{font:500 10px var(--mono);text-transform:uppercase;letter-spacing:.1em;color:var(--mute);margin:0}
+.top{display:flex;align-items:center;justify-content:space-between;height:56px;padding:0 20px;border-bottom:1px solid var(--line);background:var(--paper)}
+.brand{display:flex;align-items:center;gap:10px}.nlogo{width:18px;height:20px;flex:none}
+.wm{font-weight:600;font-size:14px;letter-spacing:.06em;line-height:1.1;margin:0 0 2px}
+main{padding:22px 20px 48px;display:grid;gap:14px}
+.hero{padding:4px 2px 6px}
+.hero h1{font:600 32px/1.12 var(--body);letter-spacing:-.02em;margin:14px 0 8px}
+.hero p{margin:0;color:var(--mute);font-size:16px}
+.state{display:inline-flex;align-items:center;gap:8px;height:28px;padding:0 12px 0 10px;border:1px solid var(--line);border-radius:999px;background:var(--card);
+font:500 11px var(--mono);text-transform:uppercase;letter-spacing:.08em}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--mute);flex:none}.dot.on{background:var(--green)}.dot.wait{background:#d97706}.dot.off{background:var(--amber)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+.card h2{font:600 19px/1.3 var(--body);letter-spacing:-.01em;margin:10px 0 6px}
+.card p{margin:0 0 14px;color:var(--mute)}
+.bars{display:flex;gap:5px;margin:10px 0 0;padding:0;list-style:none}
+.bars li{height:3px;flex:1;border-radius:2px;background:var(--line)}.bars li.done{background:var(--ink)}.bars li.now{background:#A8A29E}
+.btn{display:block;width:100%;font:500 16px var(--body);padding:14px 18px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+.btn.pri{background:var(--ink);border-color:var(--ink);color:var(--paper)}
+.btn:active{opacity:.7}.btn+.btn{margin-top:8px}
+.pair{display:flex;gap:8px}.pair .btn+.btn{margin-top:0}
+.quiet{font:500 14px var(--body);color:var(--ink);background:none;border:0;padding:12px 0 0;text-decoration:underline;text-underline-offset:3px}
+.note{font-size:14px;line-height:1.45;padding:10px 12px;border-radius:9px;margin:0 0 14px;background:#F5F5F4;color:var(--mute)}
+.note.bad{background:var(--amberbg);color:var(--amber)}
+input{display:block;width:100%;font:400 14px var(--mono);padding:13px 12px;border:1px solid var(--line);border-radius:10px;margin:14px 0 8px;background:var(--paper);color:var(--ink);outline:0}
+input:focus{border-color:var(--ink)}
+.rows{padding:18px 18px 16px}.rows>.micro{font-size:11px;color:var(--ink)}.rows>.micro span{color:var(--mute);margin-left:6px}
+.svc{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;min-width:0}
+.tile .nm{font:600 17px/1.2 var(--body);margin:0}.tile .does{margin:3px 0 12px}
+.tile .st{display:flex;align-items:center;gap:7px;font-size:14px;font-weight:500;margin:0}
+.tile .who{font-size:13px;line-height:1.35;color:var(--mute);margin:4px 0 0;overflow-wrap:anywhere}
+.tile .btn{padding:10px 4px;font-size:14px;margin-top:12px;white-space:nowrap}
+.what{margin:8px 0 14px;color:var(--mute)}.links{display:flex;flex-wrap:wrap;gap:0 22px;margin:4px 0 0}
+#paste{padding:0 2px}#paste input{margin-top:0}
+.row{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:13px 0;border-bottom:1px solid var(--line)}
+.row .v{text-align:right;font-weight:500;min-width:0;overflow-wrap:anywhere}
+.row .v small{display:block;font:400 12px var(--mono);color:var(--mute)}
+.row .v.ok{color:var(--greentext)}.row .v.bad{color:var(--amber);font-weight:400;font-size:14px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;padding:2px;background:var(--paper)}
+.seg button{font:500 13px var(--body);padding:7px 12px;border:0;border-radius:7px;background:none;color:var(--mute)}
+.seg button.is{background:var(--ink);color:var(--paper)}
+.rows .btn{margin-top:14px}
+pre{font:400 11.5px/1.65 var(--mono);color:var(--mute);margin:10px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.full{position:fixed;inset:0;z-index:6;display:flex;flex-direction:column;justify-content:center;padding:28px 24px;background-color:var(--paper);
+background-image:linear-gradient(to right,rgba(10,10,10,.04) 1px,transparent 1px),linear-gradient(to bottom,rgba(10,10,10,.04) 1px,transparent 1px);background-size:56px 56px}
+.full h1{font:600 32px/1.12 var(--body);letter-spacing:-.02em;margin:22px 0 10px}
+.full p{margin:0 0 10px;color:var(--mute);font-size:16px}.full .btn:first-of-type{margin-top:22px}
+.badge{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:var(--greenbg);color:var(--greentext)}
+.badge.no{background:var(--amberbg);color:var(--amber);font:600 26px var(--body)}
+.spin{width:44px;height:44px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--ink);animation:spin .9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.sheet{position:fixed;inset:0;background:rgba(10,10,10,.4);display:flex;align-items:flex-end;z-index:5}
+.sheet .in{background:var(--paper);border-radius:16px 16px 0 0;padding:22px 20px 24px;width:100%;max-height:92vh;overflow:auto}
+.sheet h2{font:600 22px/1.2 var(--body);letter-spacing:-.01em;margin:0 0 8px}.sheet p{margin:0;color:var(--mute)}
+.sheet pre{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;max-height:42vh;overflow:auto;margin:14px 0;color:var(--ink)}
+</style>
+</head>
+<body>
+<header class="top"><div class="brand"><svg class="nlogo" viewBox="0 0 64 70" aria-hidden="true"><path fill="currentColor" d="M33,0 L64,0 L64,66 L33,50 L33,0 Z M0,4 L31,20 L31,70 L0,70 L0,4 Z"/></svg><div><p class="wm">NYYON</p><p class="micro">Phone Line</p></div></div><p class="micro" id="ver"></p></header>
+<main>
+<section class="hero" id="hero"></section>
+<section class="card" id="step"></section>
+<section class="card" id="last"></section>
+<section class="svc" id="svc"></section>
+<section class="card rows" id="rep"></section>
+<section class="card rows" id="envoy"></section>
+<section id="paste"></section>
+<section class="card" id="log"></section>
+<section class="card" id="help"></section>
+</main>
+<div id="pick"></div>
+<div id="link"></div>
+<div id="sheet"></div>
+<script>
+// The app hands this page one picture of where things stand (Main.state) and takes back what the person tapped (Main.act).
+// Opened in a browser there is no app behind it: ?demo=setup|pair|starting|almost|checking|done|bad|on|both|call|stuck shows each state.
+if (!window.Native) {
+  const base = { state: 'on', words: 'The line is on. Waiting for calls.', notes: true, wifi: true, developer: true, debug: true, paired: true, was: true, up: true,
+    linked: true, business: 'Demo Clinic', host: 'rep.example.com', real: false, helloAgo: 12, helloProblem: '',
+    envoy: false, office: '', envoyHost: '', envoyAgo: -1, envoyProblem: '', envoyLast: '', linkStage: '', linkNote: '', picking: false, here: 'demo-clinic', businesses: [],
+    lastCall: 'Dec 27, 21:14  +1 555 010 0199', device: 'samsung SM-A075F', android: '16', version: '0.2',
+    log: ['21:40:02  The line is on. Waiting for calls.', '21:14:51  The call is over', '21:14:07  Ringing: +1 555 010 0199', '21:02:40  Starting the line'] };
+  const none = { linked: false, business: '', host: '' };
+  const demo = {
+    setup: { ...none, state: 'starting', words: 'Starting the line', up: false, developer: false, debug: false, paired: false, was: false, log: [] },
+    pair: { ...none, state: 'pair', words: 'Waiting for the pairing code', up: false, paired: false, was: false },
+    starting: { state: 'starting', words: 'Starting the line', up: false },
+    almost: none, checking: { ...none, linkStage: 'checking', linkNote: 'rep.example.com' }, done: { linkStage: 'done', linkNote: 'rep' },
+    bad: { ...none, linkStage: 'bad', linkNote: 'AI Rep does not take this code. Make a new one on its Phone line page, "Connect a phone".' },
+    on: {}, pick: { picking: true, businesses: [{ id: 'demo-clinic', name: 'Demo Clinic' }, { id: 'x', name: 'Bright Pipe Plumbing' }, { id: 'y', name: 'Nyyon' }] }, one: { picking: true, here: 'y', businesses: [{ id: 'y', name: 'Nyyon' }] }, both: { envoy: true, office: 'Demo Office', envoyHost: 'envoy.example.com', envoyAgo: 40 }, call: { state: 'call', words: 'On a call', real: true },
+    stuck: { state: 'nodebug', words: 'Wireless debugging is off', up: false, helloAgo: 340, helloProblem: 'Could not reach AI Rep. Is the phone online?' },
+  }[new URLSearchParams(location.search).get('demo') || 'on'];
+  window.Native = { state: () => JSON.stringify({ ...base, ...demo }), act: (what, arg) => console.log('act', what, arg || '') };
+}
+
+// What only the person can do, in order. After these the line starts by itself, and the two cards below take over.
+const STEPS = [
+  { key: 'notes', title: 'Allow notifications', words: 'The pairing code is typed into a notification, so the app has to be able to show one.', btn: 'Allow', act: 'notes' },
+  { key: 'wifi', title: 'Connect to Wi-Fi', words: 'The line starts over Wi-Fi. The calls themselves still go over the SIM.', btn: 'Open Wi-Fi', act: 'wifi' },
+  { key: 'developer', title: 'Turn on Developer options', words: 'In About phone, find "Build number" (on a Samsung it is under "Software information") and tap it seven times. Then come back here.', btn: 'Open About phone', act: 'about' },
+  { key: 'debug', title: 'Turn on Wireless debugging', words: 'In Developer options, switch on "Wireless debugging". Tick "Always allow on this network" and tap Allow. Then come back here.', btn: 'Open Developer options', act: 'developer' },
+  { key: 'paired', title: 'Pair the app with this phone', words: 'Tap the button. Open "Wireless debugging", then "Pair device with pairing code". Six digits show. Pull down the notifications and type them into the Phone Line notification.', btn: 'Start pairing', act: 'pair' },
+];
+const ALL = STEPS.length + 1; // the last step is connecting it, to AI Rep, to Envoy or to both
+const ui = { all: false, paste: false, sheet: false, sure: '' };
+let S = {};
+const $ = id => document.getElementById(id);
+const esc = t => String(t == null ? '' : t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const shown = {};
+function put(id, html) { // only what changed is drawn again, so a field being typed in keeps its text
+  if (shown[id] !== html) $(id).innerHTML = shown[id] = html;
+  $(id).hidden = !html;
+}
+const ago = s => s < 0 ? 'Not yet' : s < 90 ? `${s} s ago` : s < 5400 ? `${Math.round(s / 60)} min ago` : `${Math.round(s / 3600)} h ago`;
+
+function why(s) {
+  if (s.state === 'nowifi') return 'There is no Wi-Fi, and the line starts over Wi-Fi.';
+  if (s.state === 'nodebug') return 'Wireless debugging is off and the app is switching it on. If the phone asks, tick "Always allow on this network" and tap Allow.';
+  if (s.state === 'pair') return 'The phone no longer knows the app. Pair it again below.';
+  if (s.state.startsWith('problem: ')) return 'What went wrong: ' + s.state.slice(9) + '.';
+  return s.words + '.';
+}
+
+// One product's card: connected (who, when it last checked in, what it does) or one button to connect it.
+function product(s, p) {
+  const envoy = p === 'envoy', on = envoy ? s.envoy : s.linked, name = envoy ? 'Envoy' : 'AI Rep';
+  const head = `<p class="micro">${name} <span>${envoy ? 'makes calls' : 'answers calls'}</span></p>`;
+  if (!on) return head + `<p class="what">${envoy ? 'Envoy places its calls from this phone, with this phone\'s number.' : 'Your rep picks up every call to this phone.'}</p>
+<button class="btn pri" onclick="go('scan', '${p}')">Connect ${name}</button>`;
+  const problem = envoy ? s.envoyProblem : s.helloProblem, sure = ui.sure === 'forget-' + p;
+  return head + `
+<div class="row"><p class="micro">${envoy ? 'Office' : 'Business'}</p><div class="v">${esc((envoy ? s.office : s.business) || 'Connected')}<small>${esc(envoy ? s.envoyHost : s.host)}</small></div></div>
+<div class="row"><p class="micro">Check-in</p><div class="v ${problem ? 'bad' : 'ok'}">${esc(problem || ago(envoy ? s.envoyAgo : s.helloAgo))}</div></div>`
+    + (envoy ? `<div class="row"><p class="micro">Last call</p><div class="v">${esc(s.envoyLast || 'None yet')}</div></div><p class="what" style="margin:12px 0 0">Press Call on an errand's page in Envoy. This phone dials it by itself.</p>`
+      : `<div class="row"><p class="micro">Answering</p><div class="seg"><button class="${s.real ? '' : 'is'}" onclick="go('mode', false)">Practice</button><button class="${s.real ? 'is' : ''}" onclick="go('mode', true)">For real</button></div></div>
+${ui.sure === 'real' ? `<p class="note" style="margin:14px 0 0">For real: what callers ask for is saved, and emails go out. In practice nothing is saved or emailed.</p><div class="pair" style="margin-top:8px"><button class="btn pri" onclick="go('real')">Answer for real</button><button class="btn" onclick="go('cancel')">Cancel</button></div>` : ''}
+<div class="row"><p class="micro">Last call</p><div class="v">${esc(s.lastCall || 'None yet')}</div></div>
+<button class="btn" onclick="go('test')">Hear your rep</button>`)
+    + (sure ? `<p class="note" style="margin:14px 0 8px">This phone stops working for ${esc((envoy ? s.office : s.business) || name)}. To connect it again, scan a new code from its Phone line page.</p><div class="pair"><button class="btn pri" onclick="go('${envoy ? 'forget-envoy' : 'forget'}')">Disconnect</button><button class="btn" onclick="go('cancel')">Cancel</button></div>`
+      : `<p class="links">${envoy ? '' : `<button class="quiet" onclick="go('pick')">Switch business</button>`}<button class="quiet" onclick="go('scan', '${p}')">Scan a new code</button><button class="quiet" onclick="go('sure', 'forget-${p}')">Disconnect</button></p>`);
+}
+
+function render(s) {
+  S = s;
+  const n = STEPS.findIndex(x => !s[x.key]), step = STEPS[n], any = s.linked || s.envoy, field = $('code') && $('code').value;
+  $('ver').textContent = s.version ? 'v' + s.version : '';
+
+  let dot, tag, head, sub;
+  if (s.state === 'call') [dot, tag, head, sub] = ['on', 'On a call', 'On a call', 'The line is busy with a call.'];
+  else if (s.up && any) [dot, tag, head, sub] = ['on', 'On', 'The line is on', [s.linked && `${s.business || 'AI Rep'} answers the calls to this phone.`, s.envoy && `Envoy makes its calls from it for ${s.office || 'your office'}.`].filter(Boolean).join(' ')];
+  else if (s.up) [dot, tag, head, sub] = ['wait', 'One step left', 'The line is on', 'Connect it to AI Rep, to Envoy, or to both.'];
+  else if (s.state === 'starting' && !step) [dot, tag, head, sub] = ['wait', 'Starting', 'Starting the line', 'This takes a few seconds.'];
+  else if (s.was) [dot, tag, head, sub] = ['off', 'Not on', 'The line is not on', why(s) + ' The app keeps trying by itself.'];
+  else [dot, tag, head, sub] = ['wait', 'Setting up', 'Set up this phone', `Step ${n + 1} of ${ALL}. The app checks each step by itself.`];
+  put('hero', `<span class="state"><i class="dot ${dot}"></i>${esc(tag)}</span><h1>${esc(head)}</h1><p>${esc(sub)}</p>`);
+
+  const bars = at => `<ol class="bars">${[...STEPS, {}].map((x, i) => `<li class="${i < at ? 'done' : i === at ? 'now' : ''}"></li>`).join('')}</ol>`;
+  const note = step && step.key === 'paired' && s.state === 'pair' ? 'Waiting for the six digits. They are typed into the Phone Line notification.' : '';
+  put('step', !step ? '' : `<p class="micro">Step ${n + 1} of ${ALL}</p>${bars(n)}<h2>${esc(step.title)}</h2><p>${esc(step.words)}</p>${note ? `<p class="note">${esc(note)}</p>` : ''}
+<button class="btn pri" onclick="go('${step.act}')">${esc(step.btn)}</button>`);
+
+  // the last step, and afterwards what the phone is set up for: one card each, so it is plain which of the two is connected
+  const cards = !step;
+  put('last', cards && !any ? `<p class="micro">Step ${ALL} of ${ALL}</p>${bars(STEPS.length)}<h2>Connect it</h2>
+<p>On your computer, open AI Rep or Envoy, go to its Phone line page and click "Connect a phone". A square code shows. Below, tap the button of the one you opened and point this phone at the square.</p>` : '');
+  const tile = p => {
+    const envoy = p === 'envoy', on = envoy ? s.envoy : s.linked;
+    return `<div class="tile"><p class="nm">${envoy ? 'Envoy' : 'AI Rep'}</p><p class="micro does">${envoy ? 'makes calls' : 'answers calls'}</p>
+<p class="st"><i class="dot ${on ? 'on' : ''}"></i>${on ? 'Connected' : 'Not connected'}</p>`
+      + (on ? `<p class="who">${esc((envoy ? s.office : s.business) || (envoy ? s.envoyHost : s.host))}</p>` : `<button class="btn pri" onclick="go('scan', '${p}')">Connect ${envoy ? 'Envoy' : 'AI Rep'}</button>`) + `</div>`;
+  };
+  put('svc', cards ? tile('rep') + tile('envoy') : '');
+  put('rep', cards && s.linked ? product(s, 'rep') : '');
+  put('envoy', cards && s.envoy ? product(s, 'envoy') : '');
+  put('paste', !cards || (s.linked && s.envoy) ? '' : ui.paste ? `<input id="code" placeholder="Paste the code here" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn" onclick="go('connect')">Connect</button>`
+    : `<button class="quiet" style="padding:0" onclick="go('paste')">No camera? Paste a code instead</button>`);
+  if (field && $('code')) $('code').value = field;
+
+  const lines = s.log || [];
+  put('log', `<p class="micro">Log</p><pre>${esc((ui.all ? lines : lines.slice(0, 4)).join('\n') || 'Nothing yet.')}</pre>`
+    + (lines.length > 4 ? `<button class="quiet" onclick="go('all')">${ui.all ? 'Show less' : `Show all ${lines.length} lines`}</button>` : ''));
+
+  put('help', `<p class="micro" style="margin-bottom:12px">Help</p><button class="btn" onclick="go('sheet')">Troubleshoot with an AI assistant</button>`
+    + (s.was ? `<button class="btn" onclick="go('restart')">Restart the line</button>` : ''));
+
+  // A code was scanned, opened or pasted: say that it is being checked, then that it worked, on a screen of its own.
+  // Without it a scan that worked looks like a camera that just closed.
+  const tick = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  const envoy = s.linkNote === 'envoy';
+  put('link', s.linkStage === 'checking' ? `<div class="full"><div class="spin"></div><h1>Connecting</h1><p>Checking the code with ${esc(s.linkNote || 'your computer')}.</p></div>`
+    : s.linkStage === 'done' ? `<div class="full"><div class="badge">${tick}</div><h1>Connected to ${envoy ? 'Envoy' : 'AI Rep'}</h1>`
+      + (envoy ? `<p>Envoy makes its calls from this phone for ${esc(s.office || 'your office')}.</p><p>Start a call from the errand's page in Envoy. This phone dials it by itself.</p><button class="btn pri" onclick="go('seen')">Done</button>`
+        : `<p>Calls to this phone are answered by ${esc(s.business || 'AI Rep')}.</p>
+<p>${s.real ? 'It answers for real.' : 'It starts in practice: calls are answered, and nothing is saved or emailed. Switch to "For real" when you are happy.'}</p>
+<button class="btn pri" onclick="go('seen')">Done</button><button class="btn" onclick="go('hear')">Hear your rep</button>`) + `</div>`
+    : s.linkStage === 'bad' ? `<div class="full"><div class="badge no">!</div><h1>Not connected</h1><p>${esc(s.linkNote)}</p>
+<button class="btn pri" onclick="go('again')">Scan again</button><button class="btn" onclick="go('seen')">Close</button></div>` : '');
+
+  // "Switch business": every business of this AI Rep, one tap moves the line there. The laptop shows the move at once.
+  const list = s.businesses || [], only = list.length === 1 && list[0].id === s.here; // one business: nothing to switch to, say so
+  put('pick', !s.picking ? '' : `<div class="full"><h1 style="margin-top:0">${only ? 'One business here' : 'Answer for which business?'}</h1><p>${only ? `${esc(list[0].name)} is the only business on this AI Rep, so there is nothing to switch to. Add another one on the computer and it shows here.` : 'Calls to this phone are answered by the one you tap.'}</p>`
+    + (only ? '' : list.length ? list.map(b => `<button class="btn ${b.id === s.here ? 'pri' : ''}" onclick="go('move', '${esc(b.id)}')">${esc(b.name)}${b.id === s.here ? ' · now' : ''}</button>`).join('') : `<div class="spin" style="margin-top:18px"></div>`)
+    + `<button class="quiet" style="margin-top:18px;text-align:left" onclick="go('unpick')">${only ? 'Back' : 'Cancel'}</button></div>`);
+
+  put('sheet', !ui.sheet ? '' : `<div class="sheet" onclick="if(event.target===this)go('sheet')"><div class="in"><h2>Ask your AI assistant</h2>
+<p>Give this to your AI assistant. It says what the app sees. There is no code, password or phone number in it.</p><pre>${esc(prompt(s))}</pre>
+<div class="pair"><button class="btn pri" onclick="go('copy')">Copy</button><button class="btn" onclick="go('share')">Share</button></div><button class="btn" style="margin-top:8px" onclick="go('sheet')">Close</button></div></div>`);
+}
+
+// What the person hands to their AI assistant when something is stuck. No secret is in the picture the app gives this page.
+function prompt(s) {
+  const tick = b => b ? 'done' : 'NOT done';
+  const log = (s.log || []).join('\n').replace(/\+?\d[\d ()-]{6,}\d/g, '(a number)');
+  return `I need help with Phone Line, the Android app that makes a spare phone the phone line of AI Rep (it answers calls) and of Envoy (it makes calls).
+It is open source: github.com/LevNyyon/airep, folder phone/app. Its step by step guide is phone/app/README.md there. Read it first if you can.
+
+Phone: ${s.device}, Android ${s.android}. App version ${s.version}.
+Right now the app says: ${s.words}
+${s.helloProblem ? `Its last check-in with AI Rep failed: ${s.helloProblem}\n` : ''}${s.envoyProblem ? `Its last check-in with Envoy failed: ${s.envoyProblem}\n` : ''}
+The steps, as the app sees them:
+1. Notifications allowed: ${tick(s.notes)}
+2. Wi-Fi connected: ${tick(s.wifi)}
+3. Developer options on: ${tick(s.developer)}
+4. Wireless debugging on: ${tick(s.debug)}
+5. App paired with the phone: ${tick(s.paired)}
+6. The line is on (the app started its sound helper): ${tick(s.up)}
+7. Connected to AI Rep: ${s.linked ? `done, at ${s.host}, answering ${s.real ? 'for real' : 'in practice'}, last check-in ${ago(s.helloAgo).toLowerCase()}` : 'no'}
+8. Connected to Envoy: ${s.envoy ? `done, at ${s.envoyHost}, last check-in ${ago(s.envoyAgo).toLowerCase()}` : 'no'}
+
+The app's log, newest first:
+${log || '(empty)'}
+
+Tell me what to check and do on the phone, one step at a time, in plain words. Ask me for what you need to see.`;
+}
+
+let last = 'rep'; // which Connect button was tapped last, for "Scan again"
+function go(what, arg) {
+  if (what === 'all') ui.all = !ui.all;
+  else if (what === 'paste') ui.paste = true;
+  else if (what === 'sheet') ui.sheet = !ui.sheet;
+  else if (what === 'sure') ui.sure = arg;
+  else if (what === 'cancel') ui.sure = '';
+  else if (what === 'mode') { if (arg === S.real) return; if (arg) ui.sure = 'real'; else Native.act('real', ''); }
+  else if (what === 'connect') Native.act('paste', $('code').value);
+  else if (what === 'copy' || what === 'share') Native.act(what, prompt(S));
+  else if (what === 'scan') Native.act('scan', last = arg || last);
+  else if (what === 'move') Native.act('move', arg);
+  else if (what === 'again') { Native.act('seen', ''); Native.act('scan', last); }
+  else if (what === 'hear') { Native.act('seen', ''); Native.act('test', ''); }
+  else { if (what === 'real' || what.startsWith('forget')) ui.sure = ''; Native.act(what, ''); }
+  render(S);
+}
+
+const look = () => render(JSON.parse(Native.state()));
+look();
+setInterval(look, 5000);
+</script>
+</body>
+</html>

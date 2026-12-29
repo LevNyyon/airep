@@ -46,7 +46,7 @@ OpenAI key. No build step, one dependency (wrangler). Keep it small.
 - `src/lib/ics.js`, `slots.js`, `time.js` are pure: calendar feeds, free times, time zones.
 - `phone/` is a spare Android phone as the phone line, over USB, with no SIP: `guide.html` is the page at `/phone` (`src/pages/phone.js`
   serves it; Envoy serves the same file), `connect.mjs` checks a phone, `bridge.mjs` answers its calls through the browser voice door
-  with a line code (`--code`, from Setup) or, with none, the install key, `phone.mjs` is the phone over adb, `helper/` the small program that carries call sound on the phone. It has its
+  with a line code (`--code`, from Setup) or, with none, the install key, `phone.mjs` is the phone over adb, `helper/` the small program that carries call sound on the phone. `app/` is the Phone Line app: the same line with no cable and no computer, with its own README and build. It has its
   own `package.json`. The folder is the same in AI Rep and in Envoy, `bridge.mjs` aside: change both.
 - `src/lib/keys.js`: the OpenAI key in use. The one the operator put in on Settings, OpenAI (encrypted in the table `settings`, tried before it
   is kept, never sent to a page: a page gets its last four characters), otherwise the installer's secret. The gateway asks it on every call.
@@ -67,7 +67,8 @@ OpenAI key. No build step, one dependency (wrangler). Keep it small.
   proves what it opens and what it does not, with no model and no phone. Run it after a change to `lineApi` or `repApi`.
 - The SIP phone path is built and was not yet proven on a live line when this was written. Say so if asked. The Android phone in
   `phone/` answered one real incoming call on one phone (a Galaxy A07) on 2026-12-27; nothing else about it is proven. That call ran by the install
-  key. A line code (`bridge.mjs --code`) has not carried a real call yet, and the Phone Line app that Setup names is not published.
+  key. A line code has not carried an incoming call yet. The Phone Line app that Setup names is in `phone/app`, its APK on the repository's
+  releases: it has not answered a call for AI Rep yet either. Its `README.md`, "Where it stands", says what is proven: say that if asked.
 - **An email to a caller is written by the server, never by the model.** `email_caller` is off until the owner ticks it in Settings,
   Email. It sends the booking of this call or stored facts and nothing else, to one address per call, at most 3 a call and 30 a day,
   from the address the rep reports to (when the install may send for its domain; otherwise from the rep's address, with answers going
